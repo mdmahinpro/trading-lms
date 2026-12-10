@@ -1,66 +1,148 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Trading LMS — Trading Path Academy
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A Laravel 12 learning-management platform for a trading academy: public marketing
+site, enrolled-student area with a custom video player, and an admin back office for
+courses, lessons, memberships, support and site content.
 
-## About Laravel
+- **Public site** — landing page, courses, reviews, FAQ, contact.
+- **Student area** — course enrolment, lesson player with watch-progress tracking,
+  95 % auto-completion, personalised AI assistant.
+- **Admin** — courses/modules/lessons (incl. one-click YouTube playlist import),
+  enrolments, VIP membership, tickets, testimonials, FAQs, settings.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+> **Handover status:** see [`docs/`](docs) for AI-assistant, video and knowledge-base notes.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+---
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Tech stack
 
-## Learning Laravel
+| Layer | Choice |
+|---|---|
+| Framework | Laravel 12 (PHP ^8.2) |
+| Front end | Blade + Alpine.js 3 + Tailwind CSS 4 (Vite 6) |
+| Database | MySQL / MariaDB (dev: local MariaDB 13 on port 3307) |
+| Auth | Laravel session + Breeze-style controllers |
+| Video | YouTube IFrame API behind a custom Vimeo-style control layer |
+| Tests | PHPUnit 11 |
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+---
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+## Local setup
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+### 1. Requirements
+- PHP 8.2+ with `pdo_mysql`, `mbstring`, `openssl`, `fileinfo`
+- Composer 2, Node 20+, npm
+- MySQL or MariaDB (any recent version)
 
-## Laravel Sponsors
+### 2. Install
+```bash
+composer install
+npm install
+cp .env.example .env        # Windows: copy .env.example .env
+php artisan key:generate
+```
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+### 3. Configure `.env` for local development
+`.env.example` is production-oriented. For local use set at least:
 
-### Premium Partners
+```dotenv
+APP_ENV=local
+APP_DEBUG=true
+APP_URL=http://127.0.0.1:8010
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[WebReinvent](https://webreinvent.com/)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Jump24](https://jump24.co.uk)**
-- **[Redberry](https://redberry.international/laravel/)**
-- **[Active Logic](https://activelogic.com)**
-- **[byte5](https://byte5.de)**
-- **[OP.GG](https://op.gg)**
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306                # use 3307 if you run the bundled .devdb MariaDB
+DB_DATABASE=trading_academy
+DB_USERNAME=root
+DB_PASSWORD=
+```
 
-## Contributing
+### 4. Database + assets
+```bash
+php artisan migrate --seed
+npm run build               # or: npm run dev  (live reload)
+php artisan serve --port=8010
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Open **http://127.0.0.1:8010**. Admin routes live under `/admin`.
 
-## Code of Conduct
+> Compiled assets (`public/build`) are **gitignored** — a fresh clone has no CSS
+> until you run `npm run build` or `npm run dev`. This is the #1 cause of an
+> "unstyled site" after cloning.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+### Windows convenience scripts
+- `start-database.bat` — starts the bundled local MariaDB with `.devdb/my.cnf`
+  (port **3307**). Requires MariaDB installed at `C:\Program Files\MariaDB 13.1`;
+  adjust the path if yours differs.
+- `start-website.bat` — serves the app on **port 8010**.
+- If you use those scripts, also set `DB_PORT=3307` in `.env`.
 
-## Security Vulnerabilities
+---
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## The lesson video player
 
-## License
+`resources/views/app/learn/lesson.blade.php` + `.vb-*` styles in
+`resources/css/app.css`.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+A YouTube iframe is placed behind an opaque **click shield**, so none of YouTube's
+own chrome (title, share, "Watch on YouTube") is visible; every control is ours.
+
+| Control | Behaviour |
+|---|---|
+| Centre play / click video | Play / pause; replay icon when ended |
+| Seek bar | Gold played track, grey buffered track, hover time tooltip |
+| Volume | Expanding 0–100 slider, mute restores last level, remembered in `localStorage` |
+| Quality | Gear → Quality: **Auto** plus the real levels YouTube reports (1080p/720p/480p/360p). Checkmark mirrors the quality that is *actually* playing |
+| Speed | Gear → Speed: 0.5×–2× |
+| Skip | ±10 seconds |
+| Fullscreen | Real fullscreen on the whole player wrapper |
+| Keyboard | `Space`/`K` play, `←`/`→` ±10 s, `↑`/`↓` volume, `M` mute, `F` fullscreen, `0`–`9` seek, `Esc` close menus |
+
+**Important:** YouTube treats a requested quality as a *suggestion* and may return
+only `auto`, so manual 480/720/1080 cannot be guaranteed inside a YouTube embed.
+The UI reflects what actually plays rather than pretending. Guaranteed resolutions
+require self-hosting (HLS ladder) or a provider such as Vimeo/Mux/Bunny.
+
+Progress tracking lives in `LearnController@progress`: only genuine forward playback
+counts, lessons auto-complete at **≥ 95 %**, and *Mark as complete* is a manual
+fallback that works even when the video cannot load.
+
+---
+
+## Testing
+
+```bash
+php artisan test
+```
+
+Suites cover the LMS flow, lesson progress + RAG, public site and YouTube URL parsing.
+
+---
+
+## Project layout
+
+```
+app/Http/Controllers/        Web, Admin and Auth controllers
+app/Services/                YouTubeService (IDs, playlists, durations)
+app/Support/helpers.php      setting() etc.
+resources/css/app.css        Design tokens + .vb-* player styles
+resources/views/
+  layouts/                   public / app / admin shells
+  app/learn/lesson.blade.php Custom video player
+  public/  admin/            Public site and back office
+routes/                      web.php, admin.php, auth.php
+docs/                        AI assistant, video and knowledge-base notes
+```
+
+---
+
+## Deployment notes
+
+- Run `composer install --no-dev --optimize-autoloader` and `npm ci && npm run build`.
+- Set `APP_ENV=production`, `APP_DEBUG=false`, and a real `APP_KEY`.
+- `php artisan migrate --force`, then cache config/routes/views.
+- Because the queue is `sync` and broadcast is `log`, no queue worker or websocket
+  server is required (shared hosting friendly).
+- Never commit `.env`, `vendor/`, `node_modules/`, `public/build/`, `storage/*` caches
+  or the local `.devdb/data` database.

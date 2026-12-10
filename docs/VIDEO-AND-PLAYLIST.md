@@ -19,9 +19,16 @@ What you get instead is our own control bar:
 | Click anywhere on the video | Play / pause |
 | Seek bar | Drag to any position |
 | Time | Current time / total duration |
-| Mute | Toggle sound |
-| Speed | Cycles 1× → 1.25× → 1.5× → 1.75× → 2× → 0.75× |
+| Volume | Expanding 0–100 slider; the icon toggles mute and restores the last level |
+| Quality | Gear → Quality: **Auto** + every level YouTube reports (1080p/720p/480p/360p). The checkmark follows the quality that is actually playing |
+| Speed | Gear → Speed menu: 0.5× → 2× (including 1.25×, 1.5×, 1.75×) |
+| Skip | −10 s / +10 s |
 | **Fullscreen** | Real fullscreen on the whole player (works on desktop & mobile) |
+| Keyboard | `Space`/`K` play, `←`/`→` ±10 s, `↑`/`↓` volume, `M` mute, `F` fullscreen, `0`–`9` seek, `Esc` menus |
+
+> YouTube quality is a *suggestion* — the embed may only offer `auto`. The panel
+> never claims a resolution that is not actually playing. True 480/720/1080
+> selection needs self-hosted HLS or a provider like Vimeo/Mux/Bunny.
 
 Progress is tracked automatically: only genuine forward playback counts, and a
 lesson is marked **Completed** at ≥ 95 %. Nothing is stored if a student skips
