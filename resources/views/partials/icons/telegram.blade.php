@@ -1,0 +1,1 @@
+<svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M21.9 4.3a5 5 0 0 1-3.6-1.5 5 5 0 0 1-1.3-2.8h-3.4v13.9a2.7 2.7 0 1 1-2.7-2.7c.3 0 .5 0 .8.1V8a6 6 0 1 0 5.3 6V7.9a8.4 8.4 0 0 0 4.9 1.5V6c-.4 0-.9-.1-1.3-.2Z" transform="translate(0 3)"/></svg>
