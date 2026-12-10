@@ -25,3 +25,8 @@ yarn-error.log
 # Local embedded MariaDB (dev-only, huge, contains DB keys)
 /.devdb/data/
 /.devdb/logs/
+
+# Database exports — may contain real student data, never commit
+/notes/exports/
+*.sql
+!storage/**/.gitignore

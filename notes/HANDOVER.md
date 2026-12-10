@@ -1,0 +1,135 @@
+# Handover & AI-assistant guide
+
+Everything a new developer (or an AI coding agent like Claude) needs to run this repo and
+make safe changes. Read this before touching code.
+
+---
+
+## 1. What is committed vs. local-only
+
+| Committed | Local only (gitignored) |
+|---|---|
+| `app/`, `resources/`, `routes/`, `config/`, `database/migrations+seeders` | `.env` (real keys: DB, AWS, mail, YouTube/OpenAI) |
+| `public/` (assets, `poppins.css`), `certs/cacert.pem` | `vendor/`, `node_modules/` |
+| `tests/`, `docs/`, `notes/` | `public/build/` (compiled CSS/JS) |
+| `start-*.bat`, `.devdb/my.cnf` | `.devdb/data/`, `.devdb/logs/` (local MariaDB, holds DB keys) |
+| `.env.example` | `storage/` caches and logs |
+
+> A fresh clone has **no `.env`, no database, and no compiled assets**. Those must be set up.
+
+---
+
+## 2. Getting a clone running (first time)
+
+```bash
+composer install
+npm install && npm run build
+cp .env.example .env
+php artisan key:generate
+```
+
+Edit `.env` for local development:
+
+```dotenv
+APP_ENV=local
+APP_DEBUG=true
+APP_URL=http://127.0.0.1:8010
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306        # 3307 if you use the bundled .devdb MariaDB
+DB_DATABASE=trading_academy
+DB_USERNAME=root
+DB_PASSWORD=
+```
+
+Then:
+
+```bash
+php artisan migrate --seed
+php artisan serve --port=8010
+```
+
+**If the site looks unstyled → you forgot `npm run build`.** This is the most common
+mistake after cloning.
+
+### Windows
+- `start-website.bat [port]` — starts the dev server (default 8010); finds PHP on PATH.
+- `start-database.bat` — starts the bundled MariaDB on **port 3307** from `.devdb/my.cnf`.
+  Needs a local MariaDB/MySQL install (auto-detected in `C:\Program Files\MariaDB*` or PATH).
+- If you use `start-database.bat`, set `DB_PORT=3307`.
+
+### Where PHP / Node are expected
+- PHP 8.2+ (`pdo_mysql`, `mbstring`, `openssl`, `fileinfo`) on PATH.
+- Node 20+ / npm on PATH.
+- Composer 2.
+
+---
+
+## 3. Moving the existing data
+
+The local database is **not** in git. To copy it to another machine:
+
+```bat
+:: export
+"C:\Program Files\MariaDB 13.1\bin\mariadb-dump.exe" -u root -proot -P 3307 trading_academy > trading_academy.sql
+
+:: import (on the new machine)
+mysql -u root -p trading_academy < trading_academy.sql
+```
+
+Keeping a dump in `notes/` or as a private release asset is fine — **never commit it** if it
+contains real student data.
+
+---
+
+## 4. Map of the codebase
+
+| Path | Responsibility |
+|---|---|
+| `routes/web.php` | Public pages, student area, progress endpoint |
+| `routes/admin.php` | Admin CRUD + playlist import |
+| `routes/auth.php` | Login/register |
+| `app/Http/Controllers/LearnController.php` | Lesson page + watch-time progress (95% auto-complete) |
+| `app/Http/Controllers/Admin/LessonController.php` | Lesson save + one-click YouTube import |
+| `app/Services/YouTubeService.php` | URL/ID parsing, playlist fetch, durations |
+| `resources/views/app/learn/lesson.blade.php` | **Custom Vimeo-style video player** + progress logic |
+| `resources/css/app.css` | Design tokens (`--color-gold`, etc.) + `.vb-*` player styles |
+| `resources/views/public/*` | Marketing site |
+| `resources/views/admin/*` | Back office |
+| `docs/` | Feature notes (AI assistant, video/playlist, knowledge base) |
+
+### The lesson player (important)
+- YouTube iframe is hidden behind an **opaque click shield** (no YouTube branding).
+- All controls are ours: play, ±10 s, volume (persisted), quality menu, speed menu,
+  progress with buffered track, fullscreen, keyboard shortcuts.
+- **Quality menu is honest:** YouTube may only offer `auto`; the UI shows what actually plays.
+  Guaranteed 480/720/1080 needs self-hosted HLS or Vimeo/Mux/Bunny.
+- Do **not** break: click shield, `watched` accumulation (forward playback only), the 95%
+  auto-complete, or "Mark as complete".
+
+---
+
+## 5. Rules for making changes
+
+1. **Never commit secrets.** `.env`, DB dumps, `vendor/`, `node_modules/`, `public/build/`,
+   `.devdb/data/` stay out.
+2. **Rebuild assets** (`npm run build`) whenever you touch Blade classes or CSS, then hard-refresh.
+3. **Run tests:** `php artisan test`.
+4. **Don't rename public routes** without updating `route()` calls and tests.
+5. **Keep the player provider-agnostic** so a future Vimeo/HLS switch stays easy.
+6. Migrations only — no manual schema edits.
+
+---
+
+## 6. Deployment (shared hosting)
+- `composer install --no-dev --optimize-autoloader`
+- `npm ci && npm run build`
+- `.env` with `APP_ENV=production`, `APP_DEBUG=false`, real `APP_KEY`, DB + mail creds
+- `php artisan migrate --force` then `config:cache route:cache view:cache`
+- No queue worker/websocket needed (`QUEUE_CONNECTION=sync`, `BROADCAST_CONNECTION=log`).
+
+---
+
+## 7. Open items
+See `notes/PROJECT-SPEC.md` → **Open**: payment method, support-ticket decision,
+monthly-giveaway details.

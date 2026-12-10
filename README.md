@@ -10,7 +10,9 @@ courses, lessons, memberships, support and site content.
 - **Admin** — courses/modules/lessons (incl. one-click YouTube playlist import),
   enrolments, VIP membership, tickets, testimonials, FAQs, settings.
 
-> **Handover status:** see [`docs/`](docs) for AI-assistant, video and knowledge-base notes.
+> **Handover status:** see [`notes/HANDOVER.md`](notes/HANDOVER.md) to run a clone and make
+> safe changes, [`notes/PROJECT-SPEC.md`](notes/PROJECT-SPEC.md) for the full specification,
+> and [`docs/`](docs) for AI-assistant, video and knowledge-base notes.
 
 ---
 
