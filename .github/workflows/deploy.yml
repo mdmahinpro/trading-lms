@@ -101,8 +101,21 @@ jobs:
         run: php artisan test
 
       - name: Set up the SSH key
-        # The private key never leaves this job.
+        # The private key never leaves this job. The four secrets are added
+        # under Settings -> Secrets and variables -> Actions in the
+        # repository settings; see notes/AUTO-DEPLOY-GITHUB.md.
         run: |
+          missing=""
+          [ -z "${{ secrets.VPS_HOST }}" ] && missing="$missing VPS_HOST"
+          [ -z "${{ secrets.VPS_USER }}" ] && missing="$missing VPS_USER"
+          [ -z "${{ secrets.VPS_SSH_KEY }}" ] && missing="$missing VPS_SSH_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error::These secrets are not set:$missing. Add them under" \
+                 "Settings -> Secrets and variables -> Actions. See" \
+                 "notes/AUTO-DEPLOY-GITHUB.md for the full setup."
+            exit 1
+          fi
+
           install -m 700 -d ~/.ssh
           echo "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
