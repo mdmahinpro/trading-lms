@@ -49,8 +49,29 @@ jobs:
           # are required by PHPUnit 12 and dompdf, and xml/libxml by the
           # framework's XML handling, so omitting any of them makes
           # "composer install" fail before the test suite can run.
-          extensions: mbstring, pdo, curl, gd, fileinfo, zip, dom, xmlwriter, intl, xml, libxml
+          # redis is needed because .env.example selects the redis cache
+          # store, which the application boots as soon as artisan runs.
+          extensions: mbstring, pdo, curl, gd, fileinfo, zip, dom, xmlwriter, intl, xml, libxml, redis
           coverage: none
+
+      - name: Prepare a throwaway environment file
+        # Composer's post-autoload-dump script runs "artisan package:discover",
+        # which boots the application and therefore needs an .env file. A fresh
+        # CI checkout has none, so without this step "composer install" fails
+        # before the tests can run.
+        #
+        # The throwaway environment uses the file-based cache and session
+        # drivers: CI has no MySQL server, and booting the redis cache store
+        # raises "Class Redis not found" when the extension is absent.
+        run: |
+          cp .env.example .env
+          sed -i 's/^CACHE_STORE=.*/CACHE_STORE=file/' .env
+          sed -i 's/^SESSION_DRIVER=.*/SESSION_DRIVER=file/' .env
+          sed -i 's/^QUEUE_CONNECTION=.*/QUEUE_CONNECTION=sync/' .env
+          sed -i 's/^DB_CONNECTION=.*/DB_CONNECTION=sqlite/' .env
+          sed -i 's#^DB_DATABASE=.*#DB_DATABASE=database/database.sqlite#' .env
+          touch database/database.sqlite
+          php artisan key:generate --ansi --force
 
       - name: Set up Composer
         uses: ramsey/composer-install@v3
