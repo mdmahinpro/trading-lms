@@ -211,8 +211,19 @@ The script stops at the first problem and says what went wrong. Nothing is
 half-finished — you can fix the problem and run it again. It is safe to run
 twice: every step checks whether it is already done.
 
-Send your developer the last 20 lines of the output. That is usually enough
-to see what happened.
+The failure message tells you which kind of problem it is:
+
+- **"the server could not reach the package servers"** — this is a
+  connection problem. Check the network, then run the script again. If you
+  are behind a firewall or proxy, make sure it allows outgoing connections.
+- **"the setup script hit a problem of its own"** — this is a fault in the
+  script, not in your server. Please send the output to your developer.
+- **"it did not finish within the time allowed for it"** — the download was
+  too slow. Run the script again to carry on from there.
+
+The message always shows the last lines the step printed, so you can see
+what happened for yourself. Send your developer those lines — they are
+usually enough to see what went wrong.
 
 ### 2.8 If it stopped at "Installing Composer and Node.js"
 
@@ -231,6 +242,24 @@ bash /root/setup-server.sh
 The newest version prints what it is downloading, keeps a `Still working,
 please wait...` line alive while it waits, and gives that step ten minutes
 before it gives up and explains what happened.
+
+### 2.9 If it says "apt_quiet: command not found"
+
+This was another known fault. An older version of the script ran a step in a
+separate shell that could not see the script's own helper commands, so it
+failed on the very first step and wrongly blamed your internet connection.
+
+It is fixed in the current version. Stop the script with `Ctrl` and `C`,
+download the newest copy, and run it again:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/mdmahinpro/trading-lms/main/deploy/setup-server.sh -o /root/setup-server.sh
+bash /root/setup-server.sh
+```
+
+The newest version does not lose your connection to the helper commands, so
+the step will work. Nothing was installed wrongly, so it is safe to run
+again.
 
 ---
 

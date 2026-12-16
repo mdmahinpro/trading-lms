@@ -30,6 +30,10 @@ SITE_DOMAIN="${SITE_DOMAIN:-trustincomeidea.com}"
 PHP_VERSION="${PHP_VERSION:-8.3}"
 NODE_MAJOR="${NODE_MAJOR:-22}"
 
+# The file that holds the output of the step that is running. It is kept so
+# that a failure can show the client what the step actually printed.
+LAST_LOG="/tmp/tii-setup-step.log"
+
 # The colours are only used when the terminal supports them.
 if [ -t 1 ]; then
     GREEN=$'\033[32m'; RED=$'\033[31m'; YELLOW=$'\033[33m'; BLUE=$'\033[34m'; BOLD=$'\033[1m'; RESET=$'\033[0m'
@@ -167,11 +171,17 @@ run_limited() {
 }
 
 # The same idea, but for a shell command line rather than a single program.
+#
+# The command line is run in a subshell of this script, not in a new "bash -c"
+# shell. A new shell would not know about the functions defined above, such
+# as apt_quiet, and would fail with "apt_quiet: command not found". A
+# subshell inherits them and still runs the command in the background, so it
+# can be stopped when the time is up.
 run_limited_sh() {
     local limit="$1"; shift
-    local log
-    log=$(mktemp)
-    bash -c "$*" >"$log" 2>&1 &
+    local log="$LAST_LOG"
+    : >"$log"
+    ( eval "$*" ) >"$log" 2>&1 &
     local pid=$!
     local waited=0
     local shown=0
@@ -179,7 +189,6 @@ run_limited_sh() {
         if [ "$waited" -ge "$limit" ]; then
             stop_tree "$pid"
             show_log "$log" "$shown"
-            rm -f "$log"
             return 124
         fi
         if [ $((waited % 5)) -eq 0 ]; then
@@ -198,7 +207,6 @@ run_limited_sh() {
     wait "$pid"
     local rc=$?
     show_log "$log" "$shown"
-    rm -f "$log"
     return $rc
 }
 
@@ -241,6 +249,57 @@ wait_for_apt_lock() {
     done
 }
 
+# Explains why an apt step failed, using the exit code and the output that
+# the step produced.
+#
+# The point is to tell the two kinds of failure apart. A network problem
+# shows up as a "Could not resolve host" or "Failed to fetch" message. A
+# problem in the script itself shows up as something else, such as a missing
+# command, and telling the client to check their internet in that case would
+# send them in the wrong direction.
+apt_failure() {
+    local what="$1" code="$2" log="$3" reason
+
+    if [ "$code" = "124" ]; then
+        reason="it did not finish within the time allowed for it"
+    elif grep -qiE 'Could not resolve host|Failed to fetch|Temporary failure resolving|Connection timed out|Name or service not known' "$log" 2>/dev/null; then
+        reason="the server could not reach the package servers"
+    elif grep -qiE 'command not found|No such file or directory|Permission denied' "$log" 2>/dev/null; then
+        reason="the setup script hit a problem of its own"
+    elif [ -s "$log" ] 2>/dev/null; then
+        reason="the package manager reported an error"
+    else
+        reason="it stopped unexpectedly"
+    fi
+
+    echo
+    echo "${RED:-}${BOLD:-}FAILED:${RESET:-} ${what} because ${reason}."
+    echo
+    echo "The last lines the step printed:"
+    echo "----------------------------------------"
+    if [ -s "$log" ] 2>/dev/null; then
+        tail -20 "$log" 2>/dev/null
+    else
+        echo "(the step printed nothing at all)"
+    fi
+    echo "----------------------------------------"
+    echo
+    if [ "$code" = "124" ]; then
+        echo "The step was stopped after too long without finishing."
+        echo "This usually means the download was too slow or the connection"
+        echo "dropped. Run the script again to continue from here."
+    elif grep -qiE 'command not found|No such file or directory' "$log" 2>/dev/null; then
+        echo "This looks like a fault in the setup script rather than in the"
+        echo "server. Please send this output to your developer."
+    else
+        echo "If you are behind a firewall or proxy, check that it allows"
+        echo "outgoing connections. Then run the script again."
+        echo "If you are not, please send this output to your developer."
+    fi
+    echo
+    exit 1
+}
+
 # --- 0. Must be root --------------------------------------------------------
 if [ "$(id -u)" != "0" ]; then
     die "This script needs root. Log in as root and run it again."
@@ -251,14 +310,15 @@ ok "Running as root"
 step "Installing the base packages"
 export DEBIAN_FRONTEND=noninteractive
 wait_for_apt_lock
-if ! run_limited_sh 900 "apt_quiet update"; then
-    die "Could not refresh the package lists. The server cannot reach the
-    Ubuntu package mirrors. Check the network, then run the script again."
+run_limited_sh 900 "apt_quiet update"
+rc=$?
+if [ "$rc" != "0" ]; then
+    apt_failure "Could not refresh the package lists" "$rc" "$LAST_LOG"
 fi
-if ! run_limited_sh 1800 "apt_quiet install software-properties-common ca-certificates curl gnupg lsb-release unzip git rsync coreutils nginx mysql-server redis-server build-essential libzip-dev libicu-dev libonig-dev libxml2-dev libpng-dev libjpeg-dev libfreetype6-dev libwebp-dev supervisor cron ca-certificates certbot python3-certbot-nginx"; then
-    die "Could not install the base packages. The download was interrupted or
-    the server ran out of disk space. Check the space with 'df -h', then run
-    the script again."
+run_limited_sh 1800 "apt_quiet install software-properties-common ca-certificates curl gnupg lsb-release unzip git rsync coreutils nginx mysql-server redis-server build-essential libzip-dev libicu-dev libonig-dev libxml2-dev libpng-dev libjpeg-dev libfreetype6-dev libwebp-dev supervisor cron ca-certificates certbot python3-certbot-nginx"
+rc=$?
+if [ "$rc" != "0" ]; then
+    apt_failure "Could not install the base packages" "$rc" "$LAST_LOG"
 fi
 ok "Base packages installed"
 
@@ -276,13 +336,15 @@ if ! run_limited 300 add-apt-repository -y ppa:ondrej/php; then
 fi
 
 wait_for_apt_lock
-if ! run_limited_sh 900 "apt_quiet update"; then
-    die "Could not refresh the package lists after adding the PHP
-    repository. The server cannot reach launchpad.net."
+run_limited_sh 900 "apt_quiet update"
+rc=$?
+if [ "$rc" != "0" ]; then
+    apt_failure "Could not refresh the package lists after adding the PHP repository" "$rc" "$LAST_LOG"
 fi
-if ! run_limited_sh 1800 "apt_quiet install php${PHP_VERSION}-cli php${PHP_VERSION}-fpm php${PHP_VERSION}-mysql php${PHP_VERSION}-mbstring php${PHP_VERSION}-xml php${PHP_VERSION}-curl php${PHP_VERSION}-gd php${PHP_VERSION}-zip php${PHP_VERSION}-bcmath php${PHP_VERSION}-intl php${PHP_VERSION}-redis"; then
-    die "Could not install PHP ${PHP_VERSION}. The download was interrupted or
-    the server ran out of disk space."
+run_limited_sh 1800 "apt_quiet install php${PHP_VERSION}-cli php${PHP_VERSION}-fpm php${PHP_VERSION}-mysql php${PHP_VERSION}-mbstring php${PHP_VERSION}-xml php${PHP_VERSION}-curl php${PHP_VERSION}-gd php${PHP_VERSION}-zip php${PHP_VERSION}-bcmath php${PHP_VERSION}-intl php${PHP_VERSION}-redis"
+rc=$?
+if [ "$rc" != "0" ]; then
+    apt_failure "Could not install PHP ${PHP_VERSION}" "$rc" "$LAST_LOG"
 fi
 
 update-alternatives --set php "/usr/bin/php${PHP_VERSION}" >/dev/null 2>&1 || true
@@ -334,8 +396,16 @@ EOF
 
 wait_for_apt_lock
 echo "    Updating the package lists for Node.js"
-if ! run_limited_sh 900 "apt_quiet update"; then
+run_limited_sh 900 "apt_quiet update"
+rc=$?
+if [ "$rc" != "0" ]; then
     warn "The package lists could not be refreshed for Node.js."
+    if grep -qiE 'Could not resolve host|Failed to fetch|Temporary failure resolving|Connection timed out' "$LAST_LOG" 2>/dev/null; then
+        warn "The server could not reach the NodeSource repository"
+        warn "(deb.nodesource.com)."
+    else
+        warn "The package manager reported an error instead."
+    fi
     warn "If this server cannot reach deb.nodesource.com, the website can"
     warn "still be deployed by building the assets on your own computer and"
     warn "uploading the finished public/build folder with the release."
@@ -343,12 +413,35 @@ if ! run_limited_sh 900 "apt_quiet update"; then
 fi
 
 echo "    Installing Node.js"
-if ! run_limited_sh 1500 "apt_quiet install nodejs"; then
-    die "Node.js could not be installed.
-    The website needs Node.js to build its front-end files on the server.
-    Check that this server can reach deb.nodesource.com, then run the
-    script again. If it cannot, build the assets on your own computer and
-    upload the finished public/build folder with the release."
+run_limited_sh 1500 "apt_quiet install nodejs"
+rc=$?
+if [ "$rc" != "0" ]; then
+    echo
+    echo "${RED:-}${BOLD:-}FAILED:${RESET:-} Node.js could not be installed."
+    echo
+    echo "The last lines the step printed:"
+    echo "----------------------------------------"
+    if [ -s "$LAST_LOG" ] 2>/dev/null; then
+        tail -20 "$LAST_LOG" 2>/dev/null
+    else
+        echo "(the step printed nothing at all)"
+    fi
+    echo "----------------------------------------"
+    echo
+    echo "The website needs Node.js to build its front-end files on the server."
+    if grep -qiE 'Could not resolve host|Failed to fetch|Temporary failure resolving|Connection timed out' "$LAST_LOG" 2>/dev/null; then
+        echo "The server could not reach deb.nodesource.com. Check the network,"
+        echo "then run the script again. If it cannot, build the assets on your"
+        echo "own computer and upload the finished public/build folder with the"
+        echo "release."
+    elif [ "$rc" = "124" ]; then
+        echo "The install did not finish within the time allowed for it. Run the"
+        echo "script again to continue from here."
+    else
+        echo "Please send the output above to your developer."
+    fi
+    echo
+    exit 1
 fi
 ok "Node.js $(node --version) installed"
 
