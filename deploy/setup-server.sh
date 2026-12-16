@@ -46,21 +46,177 @@ die()   { echo; echo "${RED}${BOLD}FAILED:${RESET} $*"; echo; exit 1; }
 # Downloads a file with a time limit, so a slow or unreachable server cannot
 # leave the setup hanging for hours with no explanation. Every download in
 # this script goes through here.
+#
+# The progress bar is left on while the file comes down, so the client can
+# see the download moving instead of a silent line.
 fetch() {
     local url="$1" dest="$2"
-    if ! curl --fail --silent --show-error --location \
+    echo "    Downloading ${url}"
+    if ! curl --fail --show-error --location \
               --connect-timeout 15 --max-time 300 \
               --retry 3 --retry-delay 5 --retry-connrefused \
+              --progress-bar \
               "$url" --output "$dest"; then
         die "Could not download ${url}. The server cannot reach that address.
     If you are behind a firewall or proxy, this download will fail.
     Run the script again once the connection works."
     fi
+    echo
+    ok "Downloaded ${url}"
+}
+
+# Collects the process ids of everything running under a given process,
+# including the process itself. It is used to stop a stalled command and
+# every child it left behind.
+#
+# "pgrep" is used when it is available, because it is the quickest way to
+# ask a process for its children. "ps" is used as a fallback, so the script
+# still works on a server where pgrep is not installed. If neither is
+# available the process itself is still returned, so it is always stopped.
+process_tree() {
+    local root="$1" child
+    echo "$root"
+    for child in $(pgrep -P "$root" 2>/dev/null); do
+        [ -n "$child" ] || continue
+        process_tree "$child"
+    done
+    if ! command -v pgrep >/dev/null 2>&1; then
+        for child in $(ps -eo pid=,ppid= 2>/dev/null | awk -v p="$root" '$2 == p { print $1 }'); do
+            [ -n "$child" ] || continue
+            process_tree "$child"
+        done
+    fi
+}
+
+# Stops a process and everything it started. The children are stopped first
+# so the parent does not start new ones, and the parent is stopped last.
+#
+# The plain "timeout" command is not safe to use here. It only signals the
+# command it started. If that command has children of its own, they survive,
+# they keep the output pipe open, and the timeout keeps waiting for that
+# pipe forever. That is what froze the first attempt of this setup.
+#
+# The process group is not used either, because "setsid" forks instead of
+# taking over when it is already a group leader, which leaves the command
+# running in a different group than the one that would be killed.
+stop_tree() {
+    local root="$1" pids pid
+    # The tree is collected before anything is killed, so the children are
+    # known while they are still running. The list is reversed so the
+    # children are stopped before their parent, which stops the parent
+    # from starting new ones.
+    pids=$(process_tree "$root" | tac)
+    for pid in $pids; do
+        kill -TERM "$pid" 2>/dev/null || true
+    done
+    sleep 2
+    for pid in $pids; do
+        kill -KILL "$pid" 2>/dev/null || true
+    done
+    # The command is stopped once more on its own, in case it was still
+    # running when the tree was walked.
+    kill -KILL "$root" 2>/dev/null || true
+    sleep 1
+}
+
+# Prints a line that says the step is still going. It is shown while a slow
+# download runs, so a long wait is never mistaken for a frozen script.
+heartbeat() {
+    echo "    Still working, please wait... (${1} seconds so far)"
+}
+
+# Runs a command with a time limit. When the time is up the command and
+# everything it started are stopped, so the setup can never freeze.
+#
+# Its output is written to a log file that is shown while it runs, so the
+# client can see that the step is still moving instead of staring at a
+# silent screen.
+run_limited() {
+    local limit="$1"; shift
+    local log
+    log=$(mktemp)
+    "$@" >"$log" 2>&1 &
+    local pid=$!
+    local waited=0
+    local shown=0
+    while kill -0 "$pid" 2>/dev/null; do
+        if [ "$waited" -ge "$limit" ]; then
+            stop_tree "$pid"
+            show_log "$log" "$shown"
+            rm -f "$log"
+            return 124
+        fi
+        if [ $((waited % 5)) -eq 0 ]; then
+            local lines_now
+            lines_now=$(wc -l < "$log" 2>/dev/null || echo 0)
+            if [ "$lines_now" -gt "$shown" ]; then
+                show_log "$log" "$shown"
+                shown=$lines_now
+            else
+                heartbeat "$waited"
+            fi
+        fi
+        sleep 1
+        waited=$((waited + 1))
+    done
+    wait "$pid"
+    local rc=$?
+    show_log "$log" "$shown"
+    rm -f "$log"
+    return $rc
+}
+
+# The same idea, but for a shell command line rather than a single program.
+run_limited_sh() {
+    local limit="$1"; shift
+    local log
+    log=$(mktemp)
+    bash -c "$*" >"$log" 2>&1 &
+    local pid=$!
+    local waited=0
+    local shown=0
+    while kill -0 "$pid" 2>/dev/null; do
+        if [ "$waited" -ge "$limit" ]; then
+            stop_tree "$pid"
+            show_log "$log" "$shown"
+            rm -f "$log"
+            return 124
+        fi
+        if [ $((waited % 5)) -eq 0 ]; then
+            local lines_now
+            lines_now=$(wc -l < "$log" 2>/dev/null || echo 0)
+            if [ "$lines_now" -gt "$shown" ]; then
+                show_log "$log" "$shown"
+                shown=$lines_now
+            else
+                heartbeat "$waited"
+            fi
+        fi
+        sleep 1
+        waited=$((waited + 1))
+    done
+    wait "$pid"
+    local rc=$?
+    show_log "$log" "$shown"
+    rm -f "$log"
+    return $rc
+}
+
+# Prints the lines of a log file that have not been shown yet, so the output
+# appears as it happens instead of all at the end.
+show_log() {
+    local log="$1" from="${2:-0}"
+    [ -f "$log" ] || return 0
+    local total
+    total=$(wc -l < "$log" 2>/dev/null || echo 0)
+    [ "$total" -gt "$from" ] || return 0
+    tail -n "+$((from + 1))" "$log"
 }
 
 # Runs apt-get with a time limit and shows what it is doing. The quiet flags
 # are dropped on purpose: a silent apt-get looks like a hang.
 apt_quiet() {
+    echo "    apt-get $* (this can take a few minutes)"
     apt-get -o Dpkg::Use-Pty=0 -o Acquire::Retries=3 \
             -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 \
             -y "$@"
@@ -95,14 +251,15 @@ ok "Running as root"
 step "Installing the base packages"
 export DEBIAN_FRONTEND=noninteractive
 wait_for_apt_lock
-apt_quiet update
-apt_quiet install \
-    software-properties-common ca-certificates curl gnupg lsb-release \
-    unzip git rsync coreutils \
-    nginx mysql-server redis-server \
-    build-essential libzip-dev libicu-dev libonig-dev libxml2-dev \
-    libpng-dev libjpeg-dev libfreetype6-dev libwebp-dev \
-    supervisor cron ca-certificates certbot python3-certbot-nginx
+if ! run_limited_sh 900 "apt_quiet update"; then
+    die "Could not refresh the package lists. The server cannot reach the
+    Ubuntu package mirrors. Check the network, then run the script again."
+fi
+if ! run_limited_sh 1800 "apt_quiet install software-properties-common ca-certificates curl gnupg lsb-release unzip git rsync coreutils nginx mysql-server redis-server build-essential libzip-dev libicu-dev libonig-dev libxml2-dev libpng-dev libjpeg-dev libfreetype6-dev libwebp-dev supervisor cron ca-certificates certbot python3-certbot-nginx"; then
+    die "Could not install the base packages. The download was interrupted or
+    the server ran out of disk space. Check the space with 'df -h', then run
+    the script again."
+fi
 ok "Base packages installed"
 
 # --- 2. PHP -----------------------------------------------------------------
@@ -112,21 +269,21 @@ step "Installing PHP ${PHP_VERSION} and the extensions the site needs"
 # the same time limits as every other package operation. If the PPA cannot be
 # reached the script says so instead of appearing to freeze.
 echo "    Adding the PHP repository"
-if ! timeout 300 add-apt-repository -y ppa:ondrej/php; then
+if ! run_limited 300 add-apt-repository -y ppa:ondrej/php; then
     die "Could not add the PHP repository (ppa:ondrej/php).
     The server cannot reach launchpad.net. If you are behind a firewall or
     proxy, allow it and run the script again."
 fi
 
 wait_for_apt_lock
-apt_quiet update
-apt_quiet install \
-    "php${PHP_VERSION}-cli" "php${PHP_VERSION}-fpm" \
-    "php${PHP_VERSION}-mysql" "php${PHP_VERSION}-mbstring" \
-    "php${PHP_VERSION}-xml" "php${PHP_VERSION}-curl" \
-    "php${PHP_VERSION}-gd" "php${PHP_VERSION}-zip" \
-    "php${PHP_VERSION}-bcmath" "php${PHP_VERSION}-intl" \
-    "php${PHP_VERSION}-redis"
+if ! run_limited_sh 900 "apt_quiet update"; then
+    die "Could not refresh the package lists after adding the PHP
+    repository. The server cannot reach launchpad.net."
+fi
+if ! run_limited_sh 1800 "apt_quiet install php${PHP_VERSION}-cli php${PHP_VERSION}-fpm php${PHP_VERSION}-mysql php${PHP_VERSION}-mbstring php${PHP_VERSION}-xml php${PHP_VERSION}-curl php${PHP_VERSION}-gd php${PHP_VERSION}-zip php${PHP_VERSION}-bcmath php${PHP_VERSION}-intl php${PHP_VERSION}-redis"; then
+    die "Could not install PHP ${PHP_VERSION}. The download was interrupted or
+    the server ran out of disk space."
+fi
 
 update-alternatives --set php "/usr/bin/php${PHP_VERSION}" >/dev/null 2>&1 || true
 ok "PHP $(php -r 'echo PHP_VERSION;') installed"
@@ -145,7 +302,19 @@ if [ "$EXPECTED_COMPOSER" != "$ACTUAL_COMPOSER" ]; then
     rm -f /tmp/composer-setup.php
     die "The Composer installer did not match its checksum. Nothing was installed."
 fi
-php /tmp/composer-setup.php --install-dir=/usr/local/bin --filename=composer --quiet
+
+# The Composer installer downloads the real composer.phar while it runs. That
+# download has no time limit of its own, so it is given one here. Without it
+# a stalled download leaves the setup sitting on this step with no output,
+# which is what happened on the first attempt. The --quiet flag is dropped so
+# the client can see that something is happening.
+echo "    Installing Composer (downloading composer.phar)"
+if ! run_limited 600 php /tmp/composer-setup.php --install-dir=/usr/local/bin --filename=composer; then
+    rm -f /tmp/composer-setup.php
+    die "Could not install Composer within ten minutes. The download of
+    composer.phar from getcomposer.org did not finish. The server can reach
+    the internet, so this is usually a slow link. Run the script again."
+fi
 rm -f /tmp/composer-setup.php
 ok "Composer $(composer --version --no-ansi 2>/dev/null | head -1) installed"
 
@@ -165,7 +334,7 @@ EOF
 
 wait_for_apt_lock
 echo "    Updating the package lists for Node.js"
-if ! timeout 600 apt_quiet update; then
+if ! run_limited_sh 900 "apt_quiet update"; then
     warn "The package lists could not be refreshed for Node.js."
     warn "If this server cannot reach deb.nodesource.com, the website can"
     warn "still be deployed by building the assets on your own computer and"
@@ -174,7 +343,7 @@ if ! timeout 600 apt_quiet update; then
 fi
 
 echo "    Installing Node.js"
-if ! timeout 900 apt_quiet install nodejs; then
+if ! run_limited_sh 1500 "apt_quiet install nodejs"; then
     die "Node.js could not be installed.
     The website needs Node.js to build its front-end files on the server.
     Check that this server can reach deb.nodesource.com, then run the

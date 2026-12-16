@@ -151,6 +151,15 @@ turn green with `OK` next to it.
 software. The screen may sit still for a minute or two at a time — that is
 normal, it is downloading.
 
+While the script waits it keeps a slow step alive. Every few seconds it
+prints either the output of the step or a line saying `Still working,
+please wait...`. If you see either of those, the script is moving and you
+should let it run.
+
+**Every step has a time limit.** If a download or a package install stalls,
+the script stops it, says which step failed and why, and stops there. It
+never sits on one line for more than a few minutes.
+
 > **If it seems stuck for more than 5 minutes with nothing happening**, see
 > section 2.6 below. There is a quick way to find out whether the problem is
 > the script or the server's internet connection.
@@ -167,6 +176,14 @@ lose it, tell your developer and they can reset it.
 
 Press `Ctrl` and `C` together to stop it. Nothing is broken — the script is
 safe to run again and skips whatever it already did.
+
+**Before you run it again, download the newest copy.** The setup script is
+corrected regularly, and the newest version never waits longer than it
+should:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/mdmahinpro/trading-lms/main/deploy/setup-server.sh -o /root/setup-server.sh
+```
 
 Then run the quick check:
 
@@ -186,7 +203,6 @@ It takes about a minute, changes nothing, and tells you which of these it is:
   ```bash
   bash /root/setup-server.sh
   ```
-
   This time it will show what it is doing instead of waiting silently.
 
 ### 2.7 If it fails
@@ -197,6 +213,24 @@ twice: every step checks whether it is already done.
 
 Send your developer the last 20 lines of the output. That is usually enough
 to see what happened.
+
+### 2.8 If it stopped at "Installing Composer and Node.js"
+
+This was a known fault. An older version of the script could sit on that
+line for a long time without saying anything. It is fixed in the current
+version.
+
+If you see it, stop the script with `Ctrl` and `C`, download the newest
+copy as shown in section 2.6, and run it again:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/mdmahinpro/trading-lms/main/deploy/setup-server.sh -o /root/setup-server.sh
+bash /root/setup-server.sh
+```
+
+The newest version prints what it is downloading, keeps a `Still working,
+please wait...` line alive while it waits, and gives that step ten minutes
+before it gives up and explains what happened.
 
 ---
 
@@ -373,6 +407,13 @@ Two habits worth keeping:
 ```bash
 # Am I connected?
 whoami                                  # should say root
+
+# Get the newest setup script again
+curl -fsSL https://raw.githubusercontent.com/mdmahinpro/trading-lms/main/deploy/setup-server.sh -o /root/setup-server.sh
+
+# Check the server's connection
+curl -fsSL https://raw.githubusercontent.com/mdmahinpro/trading-lms/main/deploy/check-connection.sh -o /root/check-connection.sh
+bash /root/check-connection.sh
 
 # Is the site running?
 sudo systemctl status nginx
