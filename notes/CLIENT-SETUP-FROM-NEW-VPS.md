@@ -114,7 +114,21 @@ address into the terminal:
 curl -fsSL https://raw.githubusercontent.com/mdmahinpro/trading-lms/main/deploy/setup-server.sh -o /root/setup-server.sh
 ```
 
-### 2.2 Look at it before you run it
+### 2.2 Check the connection first
+
+Before installing anything, check that the server can reach the internet.
+This takes a minute and changes nothing:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/mdmahinpro/trading-lms/main/deploy/check-connection.sh -o /root/check-connection.sh
+bash /root/check-connection.sh
+```
+
+If everything is marked `OK`, carry on to step 2.3. If something is marked
+`FAIL`, send the output to your developer — that problem is easier to fix
+before half the server is set up.
+
+### 2.3 Look at the setup script before you run it
 
 This is a good habit with any script you are given:
 
@@ -124,7 +138,7 @@ less /root/setup-server.sh
 
 Press the space bar to page down, and `q` to quit.
 
-### 2.3 Run it
+### 2.4 Run it
 
 ```bash
 bash /root/setup-server.sh
@@ -137,7 +151,11 @@ turn green with `OK` next to it.
 software. The screen may sit still for a minute or two at a time — that is
 normal, it is downloading.
 
-### 2.4 When it finishes
+> **If it seems stuck for more than 5 minutes with nothing happening**, see
+> section 2.6 below. There is a quick way to find out whether the problem is
+> the script or the server's internet connection.
+
+### 2.5 When it finishes
 
 You should see a box that says **The server is ready.** It also prints your
 server's IP address and, if it generated one, the database password.
@@ -145,7 +163,33 @@ server's IP address and, if it generated one, the database password.
 **Write the database password down now.** It is shown only once. If you
 lose it, tell your developer and they can reset it.
 
-### 2.5 If it fails
+### 2.6 If it seems to hang
+
+Press `Ctrl` and `C` together to stop it. Nothing is broken — the script is
+safe to run again and skips whatever it already did.
+
+Then run the quick check:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/mdmahinpro/trading-lms/main/deploy/check-connection.sh -o /root/check-connection.sh
+bash /root/check-connection.sh
+```
+
+It takes about a minute, changes nothing, and tells you which of these it is:
+
+- **A line marked FAIL with an address** — the server cannot reach the
+  internet, or that one address is blocked. This is the most common cause.
+  Send the output to your developer.
+- **Everything marked OK** — the server's connection is fine, so run the
+  setup script again:
+
+  ```bash
+  bash /root/setup-server.sh
+  ```
+
+  This time it will show what it is doing instead of waiting silently.
+
+### 2.7 If it fails
 
 The script stops at the first problem and says what went wrong. Nothing is
 half-finished — you can fix the problem and run it again. It is safe to run

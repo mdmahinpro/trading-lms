@@ -43,6 +43,48 @@ info()  { echo "    $*"; }
 warn()  { echo "    ${YELLOW}!${RESET}  $*"; }
 die()   { echo; echo "${RED}${BOLD}FAILED:${RESET} $*"; echo; exit 1; }
 
+# Downloads a file with a time limit, so a slow or unreachable server cannot
+# leave the setup hanging for hours with no explanation. Every download in
+# this script goes through here.
+fetch() {
+    local url="$1" dest="$2"
+    if ! curl --fail --silent --show-error --location \
+              --connect-timeout 15 --max-time 300 \
+              --retry 3 --retry-delay 5 --retry-connrefused \
+              "$url" --output "$dest"; then
+        die "Could not download ${url}. The server cannot reach that address.
+    If you are behind a firewall or proxy, this download will fail.
+    Run the script again once the connection works."
+    fi
+}
+
+# Runs apt-get with a time limit and shows what it is doing. The quiet flags
+# are dropped on purpose: a silent apt-get looks like a hang.
+apt_quiet() {
+    apt-get -o Dpkg::Use-Pty=0 -o Acquire::Retries=3 \
+            -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 \
+            -y "$@"
+}
+
+# Waits for the apt lock to be free, which happens when another package
+# manager is running. Without this, apt waits silently and looks stuck.
+wait_for_apt_lock() {
+    local waited=0
+    while fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1 \
+       || fuser /var/lib/apt/lists/lock >/dev/null 2>&1; do
+        if [ "$waited" -eq 0 ]; then
+            echo "    Waiting for another package manager to finish..."
+        fi
+        if [ "$waited" -ge 120 ]; then
+            die "Another package manager is holding the apt lock after two
+    minutes. Wait for it to finish, or reboot the server, then run this
+    script again."
+        fi
+        sleep 5
+        waited=$((waited + 5))
+    done
+}
+
 # --- 0. Must be root --------------------------------------------------------
 if [ "$(id -u)" != "0" ]; then
     die "This script needs root. Log in as root and run it again."
@@ -52,10 +94,11 @@ ok "Running as root"
 # --- 1. Base packages -------------------------------------------------------
 step "Installing the base packages"
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq
-apt-get install -y -qq \
+wait_for_apt_lock
+apt_quiet update
+apt_quiet install \
     software-properties-common ca-certificates curl gnupg lsb-release \
-    unzip git rsync \
+    unzip git rsync coreutils \
     nginx mysql-server redis-server \
     build-essential libzip-dev libicu-dev libonig-dev libxml2-dev \
     libpng-dev libjpeg-dev libfreetype6-dev libwebp-dev \
@@ -64,9 +107,20 @@ ok "Base packages installed"
 
 # --- 2. PHP -----------------------------------------------------------------
 step "Installing PHP ${PHP_VERSION} and the extensions the site needs"
-add-apt-repository -y ppa:ondrej/php >/dev/null 2>&1 || true
-apt-get update -qq
-apt-get install -y -qq \
+
+# add-apt-repository runs an apt update of its own, so it is shown and given
+# the same time limits as every other package operation. If the PPA cannot be
+# reached the script says so instead of appearing to freeze.
+echo "    Adding the PHP repository"
+if ! timeout 300 add-apt-repository -y ppa:ondrej/php; then
+    die "Could not add the PHP repository (ppa:ondrej/php).
+    The server cannot reach launchpad.net. If you are behind a firewall or
+    proxy, allow it and run the script again."
+fi
+
+wait_for_apt_lock
+apt_quiet update
+apt_quiet install \
     "php${PHP_VERSION}-cli" "php${PHP_VERSION}-fpm" \
     "php${PHP_VERSION}-mysql" "php${PHP_VERSION}-mbstring" \
     "php${PHP_VERSION}-xml" "php${PHP_VERSION}-curl" \
@@ -79,8 +133,13 @@ ok "PHP $(php -r 'echo PHP_VERSION;') installed"
 
 # --- 3. Composer, Node and npm ---------------------------------------------
 step "Installing Composer and Node.js"
-EXPECTED_COMPOSER=$(curl -sS https://composer.github.io/installer.sig)
-php -r "copy('https://getcomposer.org/installer', '/tmp/composer-setup.php');"
+
+# Composer is downloaded with a time limit and its checksum is checked, so a
+# slow or blocked download cannot leave the setup hanging for hours.
+fetch "https://composer.github.io/installer.sig" "/tmp/composer.sig"
+fetch "https://getcomposer.org/installer" "/tmp/composer-setup.php"
+
+EXPECTED_COMPOSER=$(tr -d '[:space:]' < /tmp/composer.sig)
 ACTUAL_COMPOSER=$(php -r "echo hash_file('sha384', '/tmp/composer-setup.php');")
 if [ "$EXPECTED_COMPOSER" != "$ACTUAL_COMPOSER" ]; then
     rm -f /tmp/composer-setup.php
@@ -90,8 +149,38 @@ php /tmp/composer-setup.php --install-dir=/usr/local/bin --filename=composer --q
 rm -f /tmp/composer-setup.php
 ok "Composer $(composer --version --no-ansi 2>/dev/null | head -1) installed"
 
-curl -fsSL "https://deb.nodesource.com/setup_${NODE_MAJOR}.x" | bash - >/dev/null 2>&1
-apt-get install -y -qq nodejs
+# Node.js comes from NodeSource. Their setup script is not piped into bash
+# here, because it runs "apt update" against every configured mirror with no
+# time limit and no output, which looks exactly like a frozen setup. The
+# repository is added directly instead.
+echo "    Adding the NodeSource repository"
+fetch "https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key" "/tmp/nodesource.asc"
+gpg --dearmor --yes --output /usr/share/keyrings/nodesource.gpg /tmp/nodesource.asc \
+    || die "Could not import the NodeSource signing key."
+chmod 644 /usr/share/keyrings/nodesource.gpg
+
+cat > /etc/apt/sources.list.d/nodesource.list <<EOF
+deb [signed-by=/usr/share/keyrings/nodesource.gpg] https://deb.nodesource.com/node_${NODE_MAJOR}.x nodistro main
+EOF
+
+wait_for_apt_lock
+echo "    Updating the package lists for Node.js"
+if ! timeout 600 apt_quiet update; then
+    warn "The package lists could not be refreshed for Node.js."
+    warn "If this server cannot reach deb.nodesource.com, the website can"
+    warn "still be deployed by building the assets on your own computer and"
+    warn "uploading the finished public/build folder with the release."
+    warn "Continuing, because the rest of the setup can still finish."
+fi
+
+echo "    Installing Node.js"
+if ! timeout 900 apt_quiet install nodejs; then
+    die "Node.js could not be installed.
+    The website needs Node.js to build its front-end files on the server.
+    Check that this server can reach deb.nodesource.com, then run the
+    script again. If it cannot, build the assets on your own computer and
+    upload the finished public/build folder with the release."
+fi
 ok "Node.js $(node --version) installed"
 
 # --- 4. The folders ---------------------------------------------------------
