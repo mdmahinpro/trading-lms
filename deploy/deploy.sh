@@ -5,7 +5,7 @@
 # This runs on the VPS. It is called by the GitHub Actions workflow over SSH,
 # and can also be run by hand from a logged-in session:
 #
-#     sudo -u www-data /var/www/shared/deploy.sh
+#     sudo /var/www/shared/deploy.sh
 #
 # The release model:
 #
@@ -34,7 +34,7 @@ fail() { echo "[deploy] FAILED: $*" >&2; exit 1; }
 [ -d "$RELEASES_DIR" ] || mkdir -p "$RELEASES_DIR"
 [ -d "$SHARED_DIR" ] || mkdir -p "$SHARED_DIR"
 
-# The script runs as `sudo -u www-data`, which resets PATH and drops the
+# The script runs under sudo, which resets PATH and drops the
 # directories where Composer, Node and php are usually installed. Without this
 # the preflight below would report them as missing even though they are there.
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH"

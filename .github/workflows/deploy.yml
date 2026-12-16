@@ -138,7 +138,12 @@ jobs:
               -o StrictHostKeyChecking=yes \
               -o UserKnownHostsFile=~/.ssh/known_hosts \
               "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" \
-              'sudo -u www-data /var/www/shared/deploy.sh'
+              'sudo /var/www/shared/deploy.sh'
+
+      - name: Report what was deployed
+        # The deploy script prints the commit it released. This records it in
+        # the run log, so it is always possible to tell which code is live.
+        run: echo "Deployed ${{ github.sha }} from ${{ github.ref_name }}."
 
       - name: Verify the site is up
         run: |

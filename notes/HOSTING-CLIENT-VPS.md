@@ -801,7 +801,7 @@ scp $zip root@THE_VPS_IP:/var/www/shared/tii-release.zip
 
 ```bash
 # On the server
-sudo -u www-data /var/www/shared/deploy.sh
+sudo /var/www/shared/deploy.sh
 ```
 
 *Expected output:*

@@ -275,7 +275,7 @@ chmod 600 /var/www/shared/.env
 ## B3. Run the first deploy
 
 ```bash
-sudo -u www-data /var/www/shared/deploy.sh
+sudo /var/www/shared/deploy.sh
 ```
 
 The script clones the repository, installs the dependencies, builds the assets,
@@ -542,13 +542,14 @@ Give the deploy user passwordless sudo for exactly the command the workflow
 runs. The workflow's SSH step is:
 
 ```
-sudo -u www-data /var/www/shared/deploy.sh
+sudo /var/www/shared/deploy.sh
 ```
 
 so the sudoers entry must match that command, not a list of binaries:
 
 ```bash
-ssh root@<your-vps-ip> "echo 'tii ALL=(root) NOPASSWD: /usr/bin/sudo -u www-data /var/www/shared/deploy.sh' > /etc/sudoers.d/tii-deploy && chmod 440 /etc/sudoers.d/tii-deploy && visudo -c"
+
+ssh root@<your-vps-ip> "echo 'tii ALL=(root) NOPASSWD: /var/www/shared/deploy.sh' > /etc/sudoers.d/tii-deploy && chmod 440 /etc/sudoers.d/tii-deploy && visudo -c"
 ```
 
 `visudo -c` must print a syntax check. If it complains, fix the file before
@@ -560,7 +561,7 @@ rights of its own.
 Test the whole chain exactly as the workflow will run it:
 
 ```bash
-ssh -i ~/.ssh/tii_deploy tii@<your-vps-ip> "sudo -u www-data /var/www/shared/deploy.sh"
+ssh -i ~/.ssh/tii_deploy tii@<your-vps-ip> "sudo /var/www/shared/deploy.sh"
 ```
 
 That should print the deploy log. If it says "sudo: a password is required",
@@ -674,7 +675,7 @@ releases, so uploaded files and generated certificates survive.
 ### If you want to deploy without pushing
 
 ```bash
-ssh tii@<your-vps-ip> 'sudo -u www-data /var/www/shared/deploy.sh'
+ssh tii@<your-vps-ip> 'sudo /var/www/shared/deploy.sh'
 ```
 
 ---

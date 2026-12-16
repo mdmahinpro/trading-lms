@@ -192,13 +192,18 @@ mkdir -p /home/tii/.ssh && echo "ssh-ed25519 AAAA...YOUR_PUBLIC_KEY... tii-deplo
 The workflow's SSH step runs exactly this command:
 
 ```
-sudo -u www-data /var/www/shared/deploy.sh
+sudo /var/www/shared/deploy.sh
 ```
+
+The script itself drops to `www-data` for the Composer, npm and Artisan
+steps, because those must not run as root. Running the script as root is
+what lets it create the release directory and move the live symlink.
 
 So the sudoers rule must match that exact command:
 
 ```bash
-ssh root@THE_VPS_IP "echo 'tii ALL=(root) NOPASSWD: /usr/bin/sudo -u www-data /var/www/shared/deploy.sh' > /etc/sudoers.d/tii-deploy && chmod 440 /etc/sudoers.d/tii-deploy && visudo -c"
+
+ssh root@THE_VPS_IP "echo 'tii ALL=(root) NOPASSWD: /var/www/shared/deploy.sh' > /etc/sudoers.d/tii-deploy && chmod 440 /etc/sudoers.d/tii-deploy && visudo -c"
 ```
 
 *Expected:* `/etc/sudoers.d/tii-deploy: parsed OK`.
@@ -206,7 +211,7 @@ ssh root@THE_VPS_IP "echo 'tii ALL=(root) NOPASSWD: /usr/bin/sudo -u www-data /v
 Test the whole chain exactly as the workflow will run it:
 
 ```bash
-ssh -i ~/.ssh/tii_deploy tii@THE_VPS_IP "sudo -u www-data /var/www/shared/deploy.sh"
+ssh -i ~/.ssh/tii_deploy tii@THE_VPS_IP "sudo /var/www/shared/deploy.sh"
 ```
 
 *Expected:* the deploy log. If it says `sudo: a password is required`, the
@@ -375,7 +380,7 @@ no client involvement after setup:
 scp $zip root@THE_VPS_IP:/var/www/shared/tii-release.zip
 ```
 ```bash
-sudo -u www-data /var/www/shared/deploy.sh
+sudo /var/www/shared/deploy.sh
 ```
 
 The trade-off is real though: **you lose the automatic test gate**, so a

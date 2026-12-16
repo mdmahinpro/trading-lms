@@ -447,7 +447,7 @@ chown www-data:www-data /var/www/shared/deploy.sh
 ### 3.7 Run the first deploy
 
 ```bash
-sudo -u www-data /var/www/shared/deploy.sh
+sudo /var/www/shared/deploy.sh
 ```
 
 > The script creates the `public/storage` symlink automatically. This matters:
@@ -850,13 +850,13 @@ Get-Content $env:USERPROFILE\.ssh\tii_deploy.pub | ssh root@YOUR_VPS_IP "mkdir -
 The workflow's SSH step runs exactly this:
 
 ```
-sudo -u www-data /var/www/shared/deploy.sh
+sudo /var/www/shared/deploy.sh
 ```
 
 So the sudoers rule must match that command:
 
 ```bash
-ssh root@YOUR_VPS_IP "echo 'tii ALL=(root) NOPASSWD: /usr/bin/sudo -u www-data /var/www/shared/deploy.sh' > /etc/sudoers.d/tii-deploy && chmod 440 /etc/sudoers.d/tii-deploy && visudo -c"
+ssh root@YOUR_VPS_IP "echo 'tii ALL=(root) NOPASSWD: /usr/bin/sudo /var/www/shared/deploy.sh' > /etc/sudoers.d/tii-deploy && chmod 440 /etc/sudoers.d/tii-deploy && visudo -c"
 ```
 
 *Expected:* `/etc/sudoers.d/tii-deploy: parsed OK`.
@@ -864,7 +864,7 @@ ssh root@YOUR_VPS_IP "echo 'tii ALL=(root) NOPASSWD: /usr/bin/sudo -u www-data /
 Test the whole chain the same way the workflow will:
 
 ```bash
-ssh -i ~/.ssh/tii_deploy tii@YOUR_VPS_IP "sudo -u www-data /var/www/shared/deploy.sh"
+ssh -i ~/.ssh/tii_deploy tii@YOUR_VPS_IP "sudo /var/www/shared/deploy.sh"
 ```
 
 *Expected:* the deploy log. If it says `sudo: a password is required`, the
