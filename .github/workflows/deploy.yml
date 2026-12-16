@@ -63,6 +63,10 @@ jobs:
         # The throwaway environment uses the file-based cache and session
         # drivers: CI has no MySQL server, and booting the redis cache store
         # raises "Class Redis not found" when the extension is absent.
+        #
+        # The application key is generated with plain PHP rather than
+        # "artisan key:generate", because artisan cannot run before Composer
+        # has installed vendor/.
         run: |
           cp .env.example .env
           sed -i 's/^CACHE_STORE=.*/CACHE_STORE=file/' .env
@@ -71,7 +75,7 @@ jobs:
           sed -i 's/^DB_CONNECTION=.*/DB_CONNECTION=sqlite/' .env
           sed -i 's#^DB_DATABASE=.*#DB_DATABASE=database/database.sqlite#' .env
           touch database/database.sqlite
-          php artisan key:generate --ansi --force
+          echo "APP_KEY=base64:$(php -r 'echo base64_encode(random_bytes(32));')" >> .env
 
       - name: Set up Composer
         uses: ramsey/composer-install@v3
@@ -84,6 +88,14 @@ jobs:
         run: |
           composer validate --no-check-publish
           composer audit
+
+      - name: Build the front-end assets
+        # The views call the Vite helper, which needs the built manifest. A
+        # fresh checkout has no public/build directory, so the page tests
+        # fail with "Vite manifest not found" unless the assets are built.
+        run: |
+          npm ci
+          npm run build
 
       - name: Run the test suite
         run: php artisan test

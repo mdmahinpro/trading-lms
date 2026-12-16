@@ -62,7 +62,14 @@ class SecurityHeadersTest extends TestCase
     {
         // Plain HTTP responses must not carry HSTS; browsers ignore it there
         // and a development host should never be pinned to HTTPS.
-        $this->get('/')->assertHeaderMissing('Strict-Transport-Security');
+        //
+        // The scheme is stated explicitly rather than left to APP_URL. The
+        // test client builds the request URL from config('app.url'), so a
+        // deployment whose APP_URL is an https:// address would otherwise
+        // make this an HTTPS request and the assertion meaningless.
+        $this->withServerVariables(['HTTPS' => 'off'])
+            ->get('http://localhost/')
+            ->assertHeaderMissing('Strict-Transport-Security');
 
         // A request that arrives over the trusted proxy as HTTPS must carry it.
         $this->withServerVariables(['HTTP_X_FORWARDED_PROTO' => 'https'])
