@@ -45,7 +45,11 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: mbstring, pdo, curl, gd, fileinfo, zip
+          # Every extension the lock file actually demands. dom and xmlwriter
+          # are required by PHPUnit 12 and dompdf, and xml/libxml by the
+          # framework's XML handling, so omitting any of them makes
+          # "composer install" fail before the test suite can run.
+          extensions: mbstring, pdo, curl, gd, fileinfo, zip, dom, xmlwriter, intl, xml, libxml
           coverage: none
 
       - name: Set up Composer
@@ -54,6 +58,11 @@ jobs:
           composer-options: --no-interaction --no-progress
           # The application's own composer.json pins every dependency, so the
           # lock file is honoured exactly as it is on the server.
+
+      - name: Check the manifest and the dependency security advisories
+        run: |
+          composer validate --no-check-publish
+          composer audit
 
       - name: Run the test suite
         run: php artisan test
