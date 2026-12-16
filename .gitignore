@@ -38,6 +38,8 @@ yarn-error.log
 /.devdb/*.jpg
 /.devdb/*.jpeg
 /.devdb/*.json
+/.devdb/*.sh
+/.devdb/*.ps1
 
 # Database exports — may contain real student data, never commit
 /notes/exports/
