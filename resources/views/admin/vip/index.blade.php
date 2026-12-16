@@ -5,7 +5,7 @@
     <div>
         <form method="GET" class="mb-4 flex flex-wrap gap-2">
             <input name="q" value="{{ $search }}" placeholder="Search account ID / email" class="field !w-64 !py-2 text-sm">
-            <select name="broker" class="field !w-40 !py-2 text-sm" onchange="this.form.submit()">
+            <select name="broker" class="field-select !w-40 !py-2 text-sm" onchange="this.form.submit()">
                 <option value="">All brokers</option>
                 @foreach($brokers as $b)
                     <option value="{{ $b }}" @selected($activeBroker === $b)>{{ ucfirst($b) }}</option>
@@ -33,7 +33,7 @@
                             <td class="px-4 py-2 text-xs">{{ $m->email }}</td>
                             <td class="px-4 py-2">
                                 <form method="POST" action="{{ route('admin.vip.update', $m) }}" class="flex items-center gap-1">@csrf @method('PUT')
-                                    <select name="status" class="field !w-24 !py-1 text-[11px]" onchange="this.form.submit()">
+                                    <select name="status" class="field-select !w-24 !py-1 text-[11px]" onchange="this.form.submit()">
                                         <option value="active" @selected($m->status === 'active')>Active</option>
                                         <option value="inactive" @selected($m->status === 'inactive')>Inactive</option>
                                     </select>
@@ -68,7 +68,7 @@
         <div class="rounded-xl border border-white/10 bg-[#111] p-5">
             <h2 class="mb-3 text-sm font-semibold">Add one member</h2>
             <form method="POST" action="{{ route('admin.vip.store') }}" class="space-y-2">@csrf
-                <select name="broker" class="field !py-2 text-xs">
+                <select name="broker" class="field-select !py-2 text-xs">
                     @foreach(['exness','quotex','binance','pocket_option','other'] as $b)
                         <option value="{{ $b }}">{{ ucfirst(str_replace('_', ' ', $b)) }}</option>
                     @endforeach
@@ -76,7 +76,7 @@
                 <input name="account_id" class="field !py-2 text-xs" placeholder="Account ID" required>
                 <input name="email" type="email" class="field !py-2 text-xs" placeholder="Email" required>
                 <input name="member_label" class="field !py-2 text-xs" placeholder="Label (e.g. VIP Member)">
-                <select name="status" class="field !py-2 text-xs">
+                <select name="status" class="field-select !py-2 text-xs">
                     <option value="active">Active</option>
                     <option value="inactive">Inactive</option>
                 </select>

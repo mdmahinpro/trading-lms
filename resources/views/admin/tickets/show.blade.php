@@ -7,7 +7,7 @@
         <p class="text-xs text-white/40">{{ $ticket->ownerName() }} · {{ $ticket->user?->email ?? $ticket->guest_email }}</p>
     </div>
     <form method="POST" action="{{ route('admin.tickets.status', $ticket) }}" class="flex items-center gap-2">@csrf
-        <select name="status" class="field !w-36 !py-1.5 text-xs">
+        <select name="status" class="field-select !w-36 !py-1.5 text-xs">
             @foreach(['open' => 'Open', 'in_progress' => 'In Progress', 'resolved' => 'Resolved', 'closed' => 'Closed'] as $v => $l)
                 <option value="{{ $v }}" @selected($ticket->status === $v)>{{ $l }}</option>
             @endforeach

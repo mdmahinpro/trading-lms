@@ -16,7 +16,14 @@ class Setting extends Model
     public static function get(string $key, mixed $default = null): mixed
     {
         $values = Cache::rememberForever('settings.all', function () {
-            return static::query()->pluck('value', 'key')->toArray();
+            // Settings can be read very early in the request lifecycle, before
+            // the schema exists (fresh install, `migrate`, test bootstrap). Fall
+            // back to an empty set instead of failing the whole request.
+            try {
+                return static::query()->pluck('value', 'key')->toArray();
+            } catch (\Illuminate\Database\QueryException) {
+                return [];
+            }
         });
 
         if (! array_key_exists($key, $values)) {

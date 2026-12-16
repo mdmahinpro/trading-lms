@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\TicketActivity;
 use App\Models\Ticket;
 use App\Models\TicketMessage;
 use Illuminate\Http\Request;
@@ -86,13 +87,6 @@ class SupportController extends Controller
 
     private function notifyAdmin(Ticket $ticket): void
     {
-        try {
-            Mail::raw(
-                "New support activity — ticket #{$ticket->id}\n\n{$ticket->subject}\n".route('admin.tickets.show', $ticket),
-                fn ($m) => $m->to(setting('contact.email'))->subject('Support ticket #'.$ticket->id)
-            );
-        } catch (\Throwable $e) {
-            report($e);
-        }
+        Mail::to(setting('contact.email'))->queue(new TicketActivity($ticket, route('admin.tickets.show', $ticket)));
     }
 }

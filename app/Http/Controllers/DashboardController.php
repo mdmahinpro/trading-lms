@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Certificate;
 use App\Models\Enrollment;
 use App\Models\Lesson;
 
@@ -48,11 +49,8 @@ class DashboardController extends Controller
             'courses' => $approved->count(),
             'completed' => $user->progress()->whereNotNull('completed_at')->count(),
             'watch' => $this->humanWatch($user->totalWatchSeconds()),
-            'certificates' => 0,
+            'certificates' => Certificate::where('user_id', $user->id)->count(),
         ];
-
-        // Certificates = fully completed courses
-        $stats['certificates'] = $myCourses->filter(fn ($c) => $c['total'] > 0 && $c['done'] === $c['total'])->count();
 
         return view('app.dashboard', [
             'myCourses' => $myCourses,

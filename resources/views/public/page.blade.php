@@ -3,7 +3,7 @@
 @section('content')
 <section class="border-b border-white/10 bg-gradient-to-b from-[#0a0a0a] to-black py-14">
     <div class="container-site">
-        <h1 class="text-3xl font-extrabold sm:text-4xl">{{ $page->title }}</h1>
+        <h1 class="h-section">{{ $page->title }}</h1>
     </div>
 </section>
 

@@ -3,10 +3,13 @@
 namespace Tests\Feature;
 
 use App\Services\YouTubeService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class YouTubeParsingTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_playlist_links_are_parsed(): void
     {
         $yt = new YouTubeService();

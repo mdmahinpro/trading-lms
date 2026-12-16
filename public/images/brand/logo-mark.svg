@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label="Trust Income Idea">
+  <defs>
+    <linearGradient id="tiiGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffdb2c"/>
+      <stop offset="100%" stop-color="#ffa21f"/>
+    </linearGradient>
+    <linearGradient id="tiiGoldDark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffdb2c"/>
+      <stop offset="100%" stop-color="#f0a415"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Mark only: a rounded square with a rising candlestick/arrow chart.
+       Kept separate from the wordmark so it can be printed on a light
+       background, where the white wordmark of logo.svg would disappear. -->
+  <rect x="2" y="2" width="44" height="44" rx="12" fill="#121212" stroke="url(#tiiGold)" stroke-width="2"/>
+  <rect x="13" y="27" width="4.5" height="13" rx="1.5" fill="url(#tiiGoldDark)"/>
+  <rect x="21" y="20" width="4.5" height="20" rx="1.5" fill="url(#tiiGoldDark)"/>
+  <rect x="29" y="14" width="4.5" height="26" rx="1.5" fill="url(#tiiGoldDark)"/>
+  <path d="M12 22l8-7 7 5 9-9" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M31 11h5v5" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

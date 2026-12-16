@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Mail\TicketReplied;
 use App\Models\Ticket;
 use App\Models\TicketMessage;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
 
 class TicketController extends Controller
 {
@@ -39,12 +41,18 @@ class TicketController extends Controller
     {
         $data = $request->validate(['message' => ['required', 'string', 'min:1', 'max:5000']]);
 
-        TicketMessage::create([
+        $reply = TicketMessage::create([
             'ticket_id' => $ticket->id,
             'user_id' => null, // admin reply
             'author_name' => auth()->user()->name.' (Support)',
             'body' => $data['message'],
         ]);
+
+        // Email the student — admin replies used to be invisible to them.
+        if ($ticket->guest_email ?: $ticket->user?->email) {
+            Mail::to($ticket->guest_email ?: $ticket->user?->email)
+                ->queue(new TicketReplied($ticket, $reply, route('support.show', $ticket)));
+        }
 
         if ($ticket->status === Ticket::OPEN) {
             $ticket->update(['status' => Ticket::IN_PROGRESS]);

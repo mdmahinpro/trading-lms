@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rules\Password;
+use App\Mail\SignupReceived;
 
 class RegisterController extends Controller
 {
@@ -33,15 +34,9 @@ class RegisterController extends Controller
             'status' => User::PENDING,
         ]);
 
-        // Notify admin of a new signup request.
-        try {
-            Mail::raw(
-                "New signup awaiting approval\n\nName: {$user->name}\nEmail: {$user->email}\nPhone: {$user->phone}\n\nApprove in the admin panel: ".route('admin.users.index'),
-                fn ($m) => $m->to(setting('contact.email'))->subject('New signup awaiting approval')
-            );
-        } catch (\Throwable $e) {
-            report($e);
-        }
+        // Notify admin of a new signup request. Queued so a slow SMTP
+        // connection never blocks the registration response.
+        Mail::to(setting('contact.email'))->queue(new SignupReceived($user, route('admin.users.index')));
 
         return redirect()->route('login')->with('status', 'Account created! Your registration is pending admin approval — you will receive an email once it is approved.');
     }

@@ -7,12 +7,29 @@
 @source "../**/*.vue";
 
 /* ============================================================
-   Design tokens — verified from tradingchart.org
+   Design tokens — measured from tradingchart.org
    black canvas, white type, gold gradient CTAs, Poppins
+
+   Type scale (measured from the reference):
+     section h2  42px / 700 / 1.2
+     section h3  24px / 700 / 1.33
+     body copy   16px / 1.6  rgb(209,209,209)
+     small label 11px / 700
    ============================================================ */
 @theme {
     --font-sans: 'Poppins', ui-sans-serif, system-ui, sans-serif;
     --font-display: 'Poppins', ui-sans-serif, system-ui, sans-serif;
+
+    /* Type scale */
+    --text-hero: 3.5rem;        /* 56px — hero headline */
+    --text-section: 2.625rem;   /* 42px — section heading (reference) */
+    --text-sub: 1.875rem;       /* 30px — sub heading */
+    --text-card-title: 1.5rem;  /* 24px — card / h3 title */
+    --text-body: 1rem;          /* 16px — body copy */
+
+    /* Layout */
+    --container-site: 71.25rem; /* 1140px — reference container */
+    --radius-tile: 20px;
 
     --color-ink: #000000;
     --color-ink-soft: #0b0b0b;
@@ -48,7 +65,12 @@
    Base
    ============================================================ */
 @layer base {
-    html { scroll-behavior: smooth; }
+    html {
+        scroll-behavior: smooth;
+        /* The header is sticky at 112px tall. Anchor jumps must land below it
+           instead of tucking the target heading underneath. */
+        scroll-padding-top: 124px;
+    }
     [x-cloak] { display: none !important; }
 
     body {
@@ -69,9 +91,42 @@
 @layer components {
     .container-site {
         width: 100%;
-        max-width: 80rem;
+        max-width: var(--container-site);
         margin-inline: auto;
-        padding-inline: 1.25rem;
+        padding-inline: 2rem;
+    }
+    @media (max-width: 640px) {
+        .container-site { padding-inline: 1.25rem; }
+    }
+
+    /* ---- Type scale (measured from tradingchart.org) ---- */
+
+    /* Section heading: 34px / 700 / 1.18. Kept compact so a long title such
+       as "Courses & Services" stays on one line and the sections below it
+       are not pushed further down the page. */
+    .h-section {
+        @apply text-[2.125rem] font-bold leading-[1.18] tracking-[-0.015em] text-white;
+    }
+    @media (max-width: 640px) {
+        .h-section { @apply text-[1.75rem]; }
+    }
+
+    /* Card / sub heading: 24px / 700 / 1.33 */
+    .h-card {
+        @apply text-2xl font-bold leading-[1.33] text-white;
+    }
+
+    /* Body copy: 16px / 1.6 in the reference's muted grey */
+    .copy {
+        @apply text-base leading-[1.6] text-white/80;
+    }
+    .copy-muted {
+        @apply text-base leading-[1.6] text-white/70;
+    }
+
+    /* Small uppercase label: 11px / 700 */
+    .label-sm {
+        @apply text-[11px] font-bold uppercase tracking-[0.14em];
     }
 
     .btn-gold {
@@ -94,17 +149,298 @@
     }
 
     .card-dark {
-        @apply rounded-2xl border border-white/10 bg-[var(--color-ink-card)];
+        @apply rounded-[20px] border border-white/10 bg-[var(--color-ink-card)];
+    }
+
+    /* Shared navigation icon tile. The SVG keeps a fixed box so every menu
+       item has the same optical weight — the unicode glyphs this replaced
+       each rendered at their own size and baseline, which is what made the
+       menus look misaligned. */
+    .admin-nav-icon {
+        @apply flex h-5 w-5 shrink-0 items-center justify-center text-white/45;
+    }
+    .admin-nav-icon > svg {
+        @apply h-4 w-4;
+    }
+
+    /* ---- Reference panel + 3-rail layout ----
+       Measured from tradingchart.org at 1650px:
+         left rail  225px | centre 620px | right rail 355px | gap 16px
+         panel bg   rgb(18,18,17)   border rgb(39,39,40)   radius 20px
+         inner pad 24px (p-6)
+    */
+    .panel {
+        @apply rounded-[20px] border border-[#272728] bg-[#121211];
+    }
+
+    .panel-alt {
+        @apply rounded-[20px] border border-[#2a2a2a] bg-[#1a1a1a];
+    }
+
+    /* The hero rail: three columns, collapses to one on small screens. */
+    .layout-rails {
+        display: grid;
+        grid-template-columns: 225px minmax(0, 620px) 355px;
+        gap: 16px;
+        align-items: start;
+        justify-content: center;
+    }
+    @media (max-width: 1279px) {
+        .layout-rails {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    /* Wide container used by the stats strip (reference: 1392px wide with
+       333px columns, i.e. a 20px gap and no inset padding). */
+    .container-wide {
+        width: 100%;
+        max-width: 87rem; /* 1392px */
+        margin-inline: auto;
+        padding-inline: 0;
+    }
+    @media (max-width: 640px) {
+        .container-wide { padding-inline: 1.25rem; }
+    }
+
+    /* Rail container (reference: 1232px for the 3-rail grid).
+       The reference grid has no inset padding at desktop width, so the
+       content box must be the full 1232px. */
+    .container-rails {
+        width: 100%;
+        max-width: 77rem; /* 1232px — 225 + 16 + 620 + 16 + 355 */
+        margin-inline: auto;
+        padding-inline: 0;
+    }
+    @media (max-width: 1279px) {
+        .container-rails { padding-inline: 1.25rem; }
+    }
+    @media (max-width: 640px) {
+        .container-rails { padding-inline: 1.25rem; }
+    }
+
+    /* Icon card in the left rail: icon on top, one-line label below.
+       The 225px rail is narrow, so the icon is 24px and the label is
+       11px/600 to keep the tile compact but legible. */
+    .rail-card {
+        @apply flex min-h-[92px] flex-col items-center justify-center gap-2 rounded-[16px] border border-[#272728] bg-[#121211] px-3 py-3.5 text-center transition-colors;
+    }
+    .rail-card:hover { @apply border-[var(--color-gold)]/40 bg-[#171716]; }
+
+    /* Small social pill under the rail cards (Telegram / WhatsApp). */
+    .social-pill {
+        @apply flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-[10px] font-semibold leading-tight text-white;
+    }
+
+    /* Stat tile: reference shows these as a 4-up row of large gold numbers. */
+    .stat-tile {
+        @apply flex flex-col items-center justify-center rounded-[20px] border border-[#2a2a2a] bg-[#1a1a1a] px-4 py-5 text-center;
+    }
+
+    /* Course / service card used in the 3-up row. */
+    .service-card {
+        @apply flex flex-col overflow-hidden rounded-[20px] border border-[#2a2a2a] bg-[#1a1a1a];
     }
 
     .eyebrow {
-        @apply text-xs font-bold uppercase tracking-[0.2em] text-[var(--color-gold)];
+        @apply text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--color-gold)];
+    }
+
+    /* ============================================================
+       "Inside Trading Chart" showcase
+       Measured from the reference at 1650px:
+         section bg   rgb(18,18,18)
+         gradient     radial-gradient(at 0px 50%, rgb(1,20,8), rgb(18,18,18) 55%)
+         heading      42px / 700 / centered
+         video frame  720x405, radius 24px
+         inner frame  4px inset, radius 20px, rgb(6,5,3)
+         play button  72x72
+         benefit pill 43px tall, radius 12px, padding 10px 16px, 18px text,
+                       bg rgba(18,18,18,0.85)
+    ============================================================ */
+    .showcase {
+        position: relative;
+        background-color: #121212;
+        background-image: radial-gradient(at 0px 50%, rgb(1, 20, 8), rgb(18, 18, 18) 55%);
+        background-repeat: no-repeat;
+        overflow: hidden;
+        scroll-margin-top: 120px;
+    }
+
+    /* Dotted-grid overlay behind the showcase. */
+    .showcase::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background-image: radial-gradient(circle, rgba(255, 255, 255, 0.22) 1.2px, transparent 1.2px);
+        background-size: 22px 22px;
+        -webkit-mask-image: radial-gradient(ellipse 70% 70% at 50% 50%, #000 30%, transparent 78%);
+        mask-image: radial-gradient(ellipse 70% 70% at 50% 50%, #000 30%, transparent 78%);
+        opacity: 0.85;
+        pointer-events: none;
+    }
+
+    .showcase-inner {
+        position: relative;
+        z-index: 1;
+    }
+
+    /* Large rounded video frame. */
+    .showcase-video {
+        position: relative;
+        width: 100%;
+        max-width: 910px;
+        aspect-ratio: 16 / 9;
+        border-radius: 24px;
+        overflow: hidden;
+        background: #060503;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+
+    /* Inner frame: 4px inset, radius 20px, warm near-black.
+       Drawn as a ring so the thumbnail/embed stays visible inside it. */
+    .showcase-video::before {
+        content: '';
+        position: absolute;
+        inset: 4px;
+        border-radius: 20px;
+        border: 2px solid rgba(6, 5, 3, 0.9);
+        box-shadow: inset 0 0 0 2px rgba(6, 5, 3, 0.6);
+        z-index: 3;
+        pointer-events: none;
+    }
+
+    .showcase-video img,
+    .showcase-video iframe {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        border: 0;
+        z-index: 2;
+    }
+
+    /* Clicking the frame swaps the thumbnail for the live embed. */
+    .showcase-video.is-playing::before { display: none; }
+    .showcase-video.is-playing .showcase-thumb,
+    .showcase-video.is-playing .showcase-play { display: none; }
+
+    /* Play button: 72x72 centred. */
+    .showcase-play {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        z-index: 4;
+        display: flex;
+        width: 72px;
+        height: 72px;
+        align-items: center;
+        justify-content: center;
+        border-radius: 9999px;
+        background-image: linear-gradient(90deg, var(--color-gold), var(--color-gold-deep));
+        color: var(--color-gold-ink);
+        box-shadow: 0 8px 30px rgba(0, 0, 0, 0.55);
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+        cursor: pointer;
+    }
+    .showcase-play:hover {
+        transform: translate(-50%, -50%) scale(1.06);
+        box-shadow: var(--shadow-gold-lg);
+    }
+
+    /* Benefit pills floating around the frame. */
+    .showcase-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        height: 43px;
+        padding: 10px 16px;
+        border-radius: 12px;
+        background: rgba(18, 18, 18, 0.85);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        backdrop-filter: blur(8px);
+        font-size: 18px;
+        font-weight: 600;
+        line-height: 1;
+        color: #ffffff;
+        white-space: nowrap;
+    }
+    .showcase-pill svg { flex: none; }
+
+    /* Pill placement — absolutely positioned on wide screens. */
+    .showcase-pill-wrap { position: absolute; z-index: 4; }
+    .showcase-pill-wrap.is-left  { top: 6%;   left: -160px; }
+    .showcase-pill-wrap.is-right { top: 22%;  right: -175px; }
+    .showcase-pill-wrap.is-left-lower  { bottom: 4%;  left: -120px; }
+    .showcase-pill-wrap.is-right-lower { bottom: 16%; right: -185px; }
+
+    @media (max-width: 1279px) {
+        .showcase-pill-wrap {
+            position: static;
+            margin-inline: auto;
+        }
+    }
+
+    /* Section vertical rhythm — reference uses ~80px between blocks */
+    .section-pad {
+        @apply py-16;
+    }
+    @media (max-width: 640px) {
+        .section-pad { @apply py-12; }
+    }
+
+    /* The header is sticky at 112px tall, so an anchored section must stop
+       below it instead of sliding underneath and hiding its heading. */
+    section[id],
+    .showcase {
+        scroll-margin-top: 124px;
+    }
+
+    /* Section heading block: eyebrow + h2 + optional lede, centred.
+       One class so every section on the page shares the same rhythm instead
+       of each block inventing its own top/bottom margin. */
+    .section-head {
+        @apply mb-7 text-center;
+    }
+    .section-head .eyebrow {
+        @apply mb-2;
+    }
+
+    /* The gap between the heading and the content that follows it. */
+    .section-head + * {
+        @apply mt-0;
     }
 
     .field {
         @apply w-full rounded-lg border border-white/15 bg-black/40 px-4 py-3 text-sm text-white placeholder-white/40 outline-none transition-colors;
     }
     .field:focus { @apply border-[var(--color-gold)]; }
+
+    /* Selects: kill the native grey dropdown and the grey-on-grey
+       option list, and draw our own chevron. */
+    .field-select {
+        @apply w-full appearance-none rounded-lg border border-[var(--color-gold)]/60 bg-black px-4 py-3 pr-10 text-sm text-white outline-none transition-colors;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 0.75rem center;
+        background-size: 1.1rem;
+        cursor: pointer;
+    }
+    .field-select:hover { @apply border-[var(--color-gold)]; }
+    .field-select:focus { @apply border-[var(--color-gold)]; }
+    /* The option list itself — Windows renders these with the system
+       grey background unless they are explicitly coloured. */
+    .field-select option {
+        background-color: #ffffff;
+        color: #000000;
+    }
+    .field-select option:checked {
+        background-color: #e5e5e5;
+        color: #000000;
+        font-weight: 600;
+    }
 
     .reveal {
         opacity: 0;
@@ -154,9 +490,82 @@
 
 .vb-veil { background: radial-gradient(circle at center, rgba(0,0,0,.55), rgba(0,0,0,.2)); }
 
-/* Bottom chrome bar: tall gradient that fades in/out */
+/* ---- Hide YouTube's own overlay ----
+   The embedded player still paints its control bar and "YouTube" logo inside
+   the iframe, which shows through a transparent click-shield.
+
+   The opaque bands live on the shield itself. They used to sit on separate
+   cover plates above the shield, but two elements with different stacking
+   positions is one more thing to get wrong: the plate could end up under the
+   embed, and YouTube's control row would show through the gap. One element
+   with one stacking position removes the guesswork.
+
+   Our own control bar sits above the shield (z-20 against z-10), so it is
+   unaffected and the video stays clickable through the transparent middle.
+
+   The gradient stops are written top-to-bottom. A "to top" gradient loses
+   its direction in the CSS build and ends up inverted, which is what left
+   the band under YouTube's control row completely transparent. */
+#shield {
+    background:
+        /* top band — hides the title overlay and the "Watch on YouTube" logo */
+        linear-gradient(180deg, #000 0%, #000 58px, rgba(0, 0, 0, .82) 76px, rgba(0, 0, 0, 0) 100%),
+        /* bottom band — hides YouTube's control row */
+        linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0) calc(100% - 96px), #000 calc(100% - 72px), #000 100%);
+    background-repeat: no-repeat;
+    background-size: 100% 100%, 100% 100%;
+}
+
+/* The cover plates mark the bands the shield covers. They carry no paint
+   of their own — the shield does that — so they never fight the embed
+   for stacking order. */
+#yt-cover-bottom {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 4.5rem;
+    background: transparent;
+}
+
+#yt-cover-top {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 4rem;
+    background: transparent;
+}
+
+/* Inside the embed: strip YouTube's branding outright. */
+#yt-frame iframe { border: 0; }
+
+/* Watermark: repeated down the sides of the frame, faint enough that it
+   never pulls attention away from the lesson. */
+.vb-watermark {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .8);
+    opacity: .45;
+    letter-spacing: .12em;
+}
+@media (min-width: 640px) {
+    .vb-watermark {
+        /* On wider screens the sides get vertical text so it reads as a
+           screen-recording stamp rather than a caption. */
+        writing-mode: vertical-rl;
+        transform: rotate(180deg);
+    }
+}
+
+/* Bottom chrome bar: a fade at the top that becomes solid black lower down.
+
+   The lower half has to be fully opaque. The bar sits on top of the cover
+   plate, and both are above the YouTube embed — but a translucent bar lets
+   YouTube's own control row show through it, which is exactly the chrome
+   these plates exist to hide. */
 .vb-chrome {
-    background: linear-gradient(to top, rgba(0, 0, 0, .92) 0%, rgba(0, 0, 0, .55) 55%, transparent 100%);
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, .55) 38%, rgba(0, 0, 0, .92) 48%, #000 60%, #000 100%);
     padding-top: 2.25rem;
 }
 

@@ -30,10 +30,22 @@ class SettingController extends Controller
                 $value = $value ? '1' : '0';
             }
             // Never wipe a stored image when the text box was left blank.
+            // The admin form posts every input, so an empty box must not
+            // clear an uploaded file.
             if ($type === 'image' && ! $value) {
                 continue;
             }
             Setting::set($key, $value, $type, $existing->group);
+        }
+
+        // An uploaded file always wins over the text box value.
+        foreach ($request->file('images', []) as $key => $file) {
+            $existing = Setting::where('key', $key)->first();
+            if (! $existing || ! $file) {
+                continue;
+            }
+            $path = $file->store('settings', 'public');
+            Setting::set($key, '/storage/'.$path, 'image', $existing->group);
         }
 
         return back()->with('status', 'Settings saved.');

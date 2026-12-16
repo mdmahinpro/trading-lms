@@ -6,7 +6,7 @@
         {{-- Left: course info --}}
         <div>
             <p class="eyebrow">{{ $course->badge }} @if($course->duration_label)· {{ $course->duration_label }}@endif</p>
-            <h1 class="mt-3 text-3xl font-extrabold sm:text-4xl">{{ $course->title }}</h1>
+            <h1 class="mt-3 text-[2.5rem] font-bold leading-[1.2] sm:text-[3.25rem]">{{ $course->title }}</h1>
             <p class="mt-2 text-white/55">{{ $course->tagline }}</p>
 
             @if($batchDate)
@@ -26,7 +26,7 @@
             @endif
 
             @if($course->description)
-                <p class="mt-6 max-w-2xl text-sm leading-relaxed text-white/65">{{ $course->description }}</p>
+                <p class="mt-6 max-w-2xl copy">{{ $course->description }}</p>
             @endif
 
             {{-- What you'll learn --}}
@@ -128,7 +128,7 @@
                             </p>
                             <p class="mt-1 text-[11px] text-white/40">{{ setting('payment.instructions') }}</p>
                             <form method="POST" action="{{ route('enroll.payment', $course) }}" enctype="multipart/form-data" class="mt-3 space-y-2">@csrf
-                                <select name="method" class="field !py-2 text-sm" required>
+                                <select name="method" class="field-select !py-2 text-sm" required>
                                     <option value="bkash">bKash</option>
                                     <option value="nagad">Nagad</option>
                                     <option value="other">Other</option>

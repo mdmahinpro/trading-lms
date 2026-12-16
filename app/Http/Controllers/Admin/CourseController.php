@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Course;
+use App\Services\DemoEnrollmentService;
+use App\Services\ImageUploadService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -21,16 +23,20 @@ class CourseController extends Controller
         return view('admin.courses.form', ['course' => new Course(['status' => 'draft'])]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request, ImageUploadService $images)
     {
-        $data = $this->validated($request);
+        $data = $this->validated($request, $images);
         $data['slug'] = $this->uniqueSlug($data['slug'] ?? $data['title']);
 
         if ($request->hasFile('thumbnail')) {
-            $data['thumbnail'] = $request->file('thumbnail')->store('courses', 'public');
+            $data['thumbnail'] = $images->store($request->file('thumbnail'), 'courses');
         }
 
         $course = Course::create($data);
+
+        // The demo accounts get access straight away so a newly added course
+        // can be opened and reviewed without enrolling by hand.
+        app(DemoEnrollmentService::class)->sync($course);
 
         return redirect()->route('admin.courses.edit', $course)->with('status', 'Course created. Now add modules & lessons.');
     }
@@ -42,13 +48,13 @@ class CourseController extends Controller
         return view('admin.courses.form', compact('course'));
     }
 
-    public function update(Request $request, Course $course)
+    public function update(Request $request, Course $course, ImageUploadService $images)
     {
-        $data = $this->validated($request);
+        $data = $this->validated($request, $images);
         $data['slug'] = $this->uniqueSlug($data['slug'] ?? $course->slug, $course->id);
 
         if ($request->hasFile('thumbnail')) {
-            $data['thumbnail'] = $request->file('thumbnail')->store('courses', 'public');
+            $data['thumbnail'] = $images->store($request->file('thumbnail'), 'courses');
         }
 
         $course->update($data);
@@ -71,7 +77,7 @@ class CourseController extends Controller
         return back()->with('status', $result['message']);
     }
 
-    private function validated(Request $request): array
+    private function validated(Request $request, ImageUploadService $images): array
     {
         $data = $request->validate([
             'title' => ['required', 'string', 'max:190'],
@@ -87,7 +93,8 @@ class CourseController extends Controller
             'trading_type' => ['nullable', 'in:forex,binary,stocks,crypto'],
             'status' => ['required', 'in:draft,published,coming_soon'],
             'position' => ['nullable', 'integer', 'min:0'],
-            'thumbnail' => ['nullable', 'image', 'max:4096'],
+            // Accepts AVIF as well; Laravel's built-in `image` rule does not.
+            'thumbnail' => $images->rules(),
         ]);
 
         $data['currency'] = 'USD';

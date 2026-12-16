@@ -66,6 +66,12 @@ class User extends Authenticatable
         return $this->hasMany(Ticket::class);
     }
 
+    /** Certificates issued to this user. */
+    public function certificates(): HasMany
+    {
+        return $this->hasMany(Certificate::class);
+    }
+
     /** Lessons completed by this user. */
     public function completedLessonIds(): array
     {
@@ -76,5 +82,17 @@ class User extends Authenticatable
     public function totalWatchSeconds(): int
     {
         return (int) $this->progress()->sum('watch_seconds');
+    }
+
+    /**
+     * Send the password reset link.
+     *
+     * Laravel's password broker calls this to build the emailed link. The
+     * site owner manages the site without a developer, so recovering a
+     * forgotten password must not need a terminal.
+     */
+    public function sendPasswordResetNotification($token): void
+    {
+        $this->notify(new \App\Notifications\ResetPasswordNotification($token));
     }
 }

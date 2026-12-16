@@ -3,11 +3,12 @@
 use App\Models\Course;
 use App\Services\YouTubeService;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schedule;
 
 /**
  * Sync every published course that has a playlist ID from its YouTube playlist.
- * Run from cPanel cron:  php /home/USER/domains/example.com/artisan schedule:run
+ * Run from cron:  php artisan schedule:run
  */
 Schedule::command('youtube:sync')->dailyAt('03:30')->withoutOverlapping();
 
@@ -31,3 +32,37 @@ Artisan::command('youtube:sync {course? : Optional course slug}', function (YouT
 
     return self::SUCCESS;
 })->purpose('Sync lesson lists from YouTube unlisted playlists');
+
+Artisan::command('mail:check {--to= : Send a test message to this address instead of the configured support address}', function () {
+    $mailer = config('mail.default');
+    $transport = config("mail.mailers.{$mailer}.transport");
+
+    $this->line("mailer:    {$mailer}");
+    $this->line("transport: {$transport}");
+    $this->line('host:      '.config('mail.mailers.smtp.host').':'.config('mail.mailers.smtp.port'));
+    $this->line('from:      '.config('mail.from.address').' ('.config('mail.from.name').')');
+
+    if ($transport === 'log') {
+        $this->warn('The log transport is active — nothing will actually be sent.');
+        $this->line('Set MAIL_MAILER=failover (or smtp) and fill in the SMTP credentials for real delivery.');
+
+        return self::SUCCESS;
+    }
+
+    $to = $this->option('to') ?: (setting('contact.email') ?: config('mail.from.address'));
+
+    try {
+        Mail::raw('Trust Income Idea SMTP check. If you are reading this, outbound mail works.', function ($message) use ($to) {
+            $message->to($to)->subject('Trust Income Idea — SMTP delivery check');
+        });
+
+        $this->info("Test message sent to {$to}.");
+        $this->line('Check the SPF, DKIM and DMARC results in the received headers.');
+
+        return self::SUCCESS;
+    } catch (\Throwable $e) {
+        $this->error('Mail delivery failed: '.$e->getMessage());
+
+        return self::FAILURE;
+    }
+})->purpose('Verify the production SMTP configuration by sending a test message');

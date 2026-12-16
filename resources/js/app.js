@@ -6,7 +6,6 @@ Alpine.plugin(collapse);
 
 /* Tiny global helpers used across pages */
 window.Alpine = Alpine;
-
 Alpine.data('countdown', (targetIso) => ({
     target: new Date(targetIso).getTime(),
     days: '00', hours: '00', mins: '00', secs: '00',
@@ -68,6 +67,40 @@ Alpine.data('counter', (target, suffix = '') => ({
             return Number.isInteger(k) ? `${k}K` : k.toFixed(1).replace(/\.0$/, '') + 'K';
         }
         return n.toLocaleString();
+    },
+}));
+
+/* VIP status checker — posts to /vip/check and shows only Active / Not found.
+   The API never reveals whether the account id or the email was the wrong one. */
+Alpine.data('vipChecker', () => ({
+    form: { broker: 'exness', account_id: '', email: '' },
+    result: null,
+    loading: false,
+    async check() {
+        this.loading = true;
+        this.result = null;
+        try {
+            const res = await fetch('/vip/check', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body: JSON.stringify(this.form),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                this.result = { status: 'error', message: data.message || 'Something went wrong. Please try again.' };
+                return;
+            }
+            this.result = data;
+        } catch (e) {
+            this.result = { status: 'error', message: 'Network error. Please check your connection and try again.' };
+        } finally {
+            this.loading = false;
+        }
     },
 }));
 

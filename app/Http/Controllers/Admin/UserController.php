@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Mail\AccountApproved;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
@@ -39,14 +40,7 @@ class UserController extends Controller
         $user->update(['status' => User::APPROVED, 'approved_at' => now()]);
 
         // Approval email — only now can the user log in (C22).
-        try {
-            Mail::raw(
-                "Hi {$user->name},\n\nGreat news — your account has been approved! You can now log in and enroll in courses.\n\n".route('login')."\n\n".setting('brand.name'),
-                fn ($m) => $m->to($user->email)->subject('Your account has been approved')
-            );
-        } catch (\Throwable $e) {
-            report($e);
-        }
+        Mail::to($user->email)->queue(new AccountApproved($user, route('login')));
 
         return back()->with('status', "{$user->name} approved.");
     }

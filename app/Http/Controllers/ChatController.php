@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\TicketActivity;
 use App\Models\ChatConversation;
 use App\Models\ChatMessage;
 use App\Models\Ticket;
 use App\Models\TicketMessage;
 use App\Services\RagService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
 
 class ChatController extends Controller
 {
@@ -34,6 +36,9 @@ class ChatController extends Controller
             'author_name' => $data['name'],
             'body' => $data['message'],
         ]);
+
+        // Notify the admin — the chat widget ticket used to send no email at all.
+        Mail::to(setting('contact.email'))->queue(new TicketActivity($ticket, route('admin.tickets.show', $ticket)));
 
         return response()->json(['ok' => true, 'ticket' => $ticket->id]);
     }

@@ -119,6 +119,32 @@ contains real student data.
 5. **Keep the player provider-agnostic** so a future Vimeo/HLS switch stays easy.
 6. Migrations only — no manual schema edits.
 
+### 5.1 Background mail (queued)
+
+All transactional mail is queued (`QUEUE_CONNECTION=database`) and sent by a
+worker, so a slow or failing SMTP provider never blocks a request and never
+silently drops a message.
+
+```bash
+# run the worker (or use a cron entry — see below)
+php artisan queue:work --stop-when-empty --tries=3
+
+# cron, once a minute (shared hosting / cPanel)
+* * * * * cd /home/user/domain && php artisan queue:work --stop-when-empty --tries=3 >> /dev/null 2>&1
+```
+
+- **Mailer:** set `MAIL_MAILER=failover` in production. It tries SMTP first and
+  falls back to the `log` driver if the provider is down or out of quota, so a
+  message is never lost. `MAIL_PORT=465` with `MAIL_SCHEME=smtp` (implicit SSL).
+- `MAIL_FROM_ADDRESS` **must equal** `MAIL_USERNAME` or Gmail/Outlook will
+  junk the mail.
+- **Failures are visible:** jobs that cannot be delivered land in `failed_jobs`
+  and are listed on the admin dashboard. Retry with `php artisan queue:retry`.
+- Mail bodies are plain text (`app/Mail/PlainTextMail.php`). `Mailable::text()`
+  expects a Blade view path, so raw bodies are passed as an `HtmlString`.
+- Route URLs are resolved in the controller and passed into the mailable — the
+  body is rendered when the job runs, outside a request context.
+
 ---
 
 ## 6. Deployment (shared hosting)

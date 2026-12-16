@@ -10,24 +10,41 @@
 <header
     x-data="{ open: false, scrolled: false }"
     x-init="window.addEventListener('scroll', () => scrolled = window.scrollY > 10)"
-    class="sticky top-0 z-50 border-b transition-colors duration-300"
+    class="sticky top-0 z-50 overflow-x-clip border-b transition-colors duration-300"
     :class="scrolled ? 'border-white/10 bg-black/90 backdrop-blur' : 'border-transparent bg-transparent'"
 >
-    <div class="container-site flex h-[72px] items-center justify-between gap-4">
-        {{-- Logo --}}
-        <a href="{{ route('home') }}" class="flex items-center gap-2">
+    <div class="flex min-h-[6.9375rem] w-full items-center justify-between gap-4 px-4 lg:mx-4 lg:max-w-[calc(100%-2rem)]">
+        {{-- Logo — a square brand mark paired with the wordmark.
+             The mark is decorative; the wordmark carries the site name. --}}
+        <a href="{{ route('home') }}" class="flex shrink-0 items-center gap-2.5">
             @if($logo = setting('brand.logo'))
-                <img src="{{ $logo }}" alt="{{ setting('brand.name') }}" class="h-9 w-auto">
+                <img src="{{ $logo }}" alt="" aria-hidden="true"
+                     class="h-12 w-12 shrink-0 rounded-xl object-cover ring-1 ring-white/15 shadow-[0_0_24px_rgba(255,193,7,0.22)]"
+                     onerror="this.style.display='none'; this.nextElementSibling && (this.nextElementSibling.style.display='flex');">
+                {{-- Fallback mark, shown if the logo image fails to load --}}
+                <span class="hidden h-10 w-10 shrink-0 place-items-center rounded-[10px] border border-[var(--color-gold)]/40 bg-black/40 text-[var(--color-gold)]">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 17l5-6 4 4 4-6 5 5"/><path d="M3 21h18"/>
+                    </svg>
+                </span>
             @else
-                <span class="text-lg font-extrabold tracking-tight text-gold-gradient">{{ setting('brand.logo_text', 'Trading Path') }}</span>
+                <span class="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] border border-[var(--color-gold)]/40 bg-black/40 text-[var(--color-gold)]">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 17l5-6 4 4 4-6 5 5"/><path d="M3 21h18"/>
+                    </svg>
+                </span>
             @endif
+            <span class="flex flex-col leading-none">
+                <span class="text-[15px] font-extrabold leading-tight tracking-tight text-white">{{ setting('brand.name', 'Trust Income Idea') }}</span>
+                <span class="mt-1 text-[9px] font-semibold uppercase tracking-[0.18em] text-[var(--color-gold)]">{{ setting('brand.tagline', 'Professional Forex & Income Education') }}</span>
+            </span>
         </a>
 
         {{-- Desktop nav --}}
         <nav class="hidden items-center gap-8 lg:flex">
             @foreach($nav as $item)
                 <a href="{{ route($item['route']) }}"
-                   class="text-sm font-medium transition-colors {{ request()->routeIs($item['route']) ? 'text-[var(--color-gold)]' : 'text-white/80 hover:text-white' }}">
+                   class="text-base font-medium transition-colors {{ request()->routeIs($item['route']) ? 'text-[var(--color-gold)]' : 'text-white/80 hover:text-white' }}">
                     {{ $item['label'] }}
                 </a>
             @endforeach
@@ -36,17 +53,13 @@
         <div class="hidden items-center gap-3 lg:flex">
             @auth
                 @if($user->is_admin)
-                    <a href="{{ route('admin.dashboard') }}" class="btn-ghost !px-4 !py-2 text-xs">Admin</a>
+                    <a href="{{ route('admin.dashboard') }}" class="btn-ghost !px-4 !py-2 text-sm">Admin</a>
                 @endif
-                <a href="{{ route('dashboard') }}" class="btn-ghost !px-4 !py-2 text-xs">Dashboard</a>
+                <a href="{{ route('dashboard') }}" class="btn-ghost !px-4 !py-2 text-sm">Dashboard</a>
             @else
-                <a href="{{ route('login') }}" class="text-sm text-white/70 hover:text-white">Log in</a>
-                <a href="{{ route('register') }}" class="text-sm text-white/70 hover:text-white">Sign up</a>
+                <a href="{{ route('login') }}" class="text-base text-white/70 hover:text-white">Log in</a>
+                <a href="{{ route('register') }}" class="text-base text-white/70 hover:text-white">Sign up</a>
             @endauth
-            <a href="{{ setting('social.telegram_main', '#') }}" target="_blank" rel="noopener" class="btn-gold !px-5 !py-2.5 text-xs">
-                Join Now
-                <span aria-hidden>➔</span>
-            </a>
         </div>
 
         {{-- Mobile toggle --}}
@@ -72,7 +85,6 @@
                 <a href="{{ route('login') }}" class="rounded-lg px-3 py-3 text-sm text-white/80">Log in</a>
                 <a href="{{ route('register') }}" class="rounded-lg px-3 py-3 text-sm text-white/80">Sign up</a>
             @endauth
-            <a href="{{ setting('social.telegram_main', '#') }}" target="_blank" rel="noopener" class="btn-gold mt-2 w-full">Join Now</a>
         </div>
     </div>
 </header>

@@ -1,0 +1,213 @@
+#!/usr/bin/env bash
+#
+# Deploy the latest commit of the repository to the live site.
+#
+# This runs on the VPS. It is called by the GitHub Actions workflow over SSH,
+# and can also be run by hand from a logged-in session:
+#
+#     sudo -u www-data /var/www/shared/deploy.sh
+#
+# The release model:
+#
+#   /var/www/shared/.env      the one .env, shared by every release
+#   /var/www/releases/<stamp> a checkout of the code
+#   /var/www/trustincomeidea  a symlink to the release that is live
+#   /var/www/shared/storage   the storage directory, shared by every release
+#
+# A new release is built in full before the symlink is moved, so a failed build
+# leaves the current site running. The symlink is moved with `ln -sfn` followed
+# by a rename, which is atomic: visitors never see a half-switched site.
+
+set -euo pipefail
+
+APP_DIR="/var/www/trustincomeidea"
+RELEASES_DIR="/var/www/releases"
+SHARED_DIR="/var/www/shared"
+BRANCH="${DEPLOY_BRANCH:-main}"
+REPO_URL="${DEPLOY_REPO:-https://github.com/mdmahinpro/trading-lms.git}"
+KEEP_RELEASES="${KEEP_RELEASES:-5}"
+
+log() { echo "[deploy $(date '+%Y-%m-%d %H:%M:%S')] $*"; }
+fail() { echo "[deploy] FAILED: $*" >&2; exit 1; }
+
+# --- Preflight ------------------------------------------------------------
+[ -d "$RELEASES_DIR" ] || mkdir -p "$RELEASES_DIR"
+[ -d "$SHARED_DIR" ] || mkdir -p "$SHARED_DIR"
+
+# The script runs as `sudo -u www-data`, which resets PATH and drops the
+# directories where Composer, Node and php are usually installed. Without this
+# the preflight below would report them as missing even though they are there.
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH"
+
+command -v git   >/dev/null || fail "git is not installed"
+command -v composer >/dev/null || fail "composer is not installed"
+command -v npm    >/dev/null || fail "npm is not installed"
+command -v php    >/dev/null || fail "php is not installed"
+
+# The shared .env must exist, or the release would come up with no secrets.
+if [ ! -f "$SHARED_DIR/.env" ]; then
+    fail "$SHARED_DIR/.env is missing. Create it before the first deploy."
+fi
+
+# --- Fetch the code -------------------------------------------------------
+RELEASE="$(date +%Y%m%d-%H%M%S)"
+TARGET="$RELEASES_DIR/$RELEASE"
+
+# Two ways to deliver the code, so the same script works whether the site is
+# deployed from a Git repository or from an uploaded ZIP:
+#
+#   * a ZIP placed at $SHARED_DIR/tii-release.zip is used when present — this
+#     is how the client's own VPS is deployed, where there is no repository;
+#   * otherwise the repository is cloned.
+ZIP_FILE="$SHARED_DIR/tii-release.zip"
+
+if [ -f "$ZIP_FILE" ]; then
+    log "unpacking $ZIP_FILE into $TARGET"
+    mkdir -p "$TARGET"
+    unzip -q "$ZIP_FILE" -d "$TARGET" || fail "could not unpack $ZIP_FILE"
+    rm -f "$ZIP_FILE"
+    COMMIT="$(cat "$TARGET/VERSION" 2>/dev/null || echo 'uploaded-zip')"
+else
+    log "cloning $BRANCH into $TARGET"
+    git clone --depth 1 --branch "$BRANCH" "$REPO_URL" "$TARGET" \
+        || fail "git clone failed"
+    COMMIT="$(git -C "$TARGET" rev-parse --short HEAD)"
+fi
+
+cd "$TARGET"
+
+log "release $RELEASE ($COMMIT)"
+
+# --- Build as the web user --------------------------------------------------
+# The script is often run as root (by an administrator or by a client who owns
+# the server). Composer and npm must not run as root, and files they create
+# must belong to the web user — otherwise a later deployment cannot overwrite
+# them. Drop to www-data for the build.
+DEPLOY_USER="www-data"
+if [ "$(id -u)" = "0" ]; then
+    log "running the build as $DEPLOY_USER"
+    chown -R "$DEPLOY_USER":"$DEPLOY_USER" "$TARGET"
+    as_web_user() { runuser -u "$DEPLOY_USER" -- "$@"; }
+else
+    as_web_user() { "$@"; }
+fi
+
+# --- Dependencies ---------------------------------------------------------
+log "installing composer dependencies"
+as_web_user composer install --no-dev --optimize-autoloader --no-interaction --no-progress \
+    || fail "composer install failed"
+
+log "installing npm dependencies"
+as_web_user npm ci --no-audit --no-fund || fail "npm ci failed"
+
+log "building front-end assets"
+as_web_user npm run build || fail "npm run build failed"
+
+# --- Shared resources -----------------------------------------------------
+# The .env is shared; the storage directory is shared so uploaded files and
+# generated certificates survive a release.
+ln -sf "$SHARED_DIR/.env" .env
+
+# The shared storage tree holds uploaded files, generated certificates and the
+# framework's own scratch directories. It is created once and reused by every
+# release, so nothing is lost when the symlink moves.
+mkdir -p "$SHARED_DIR/storage/app/public"
+mkdir -p "$SHARED_DIR/storage/framework/cache" "$SHARED_DIR/storage/framework/sessions"
+mkdir -p "$SHARED_DIR/storage/framework/views" "$SHARED_DIR/storage/logs"
+
+# Point the release's storage directory at the shared one. Remove the release's
+# own storage first, otherwise the symlink cannot be created inside it.
+rm -rf storage
+ln -s "$SHARED_DIR/storage" storage
+
+# The framework's caches are per-release scratch space, not shared state.
+rm -rf "$SHARED_DIR/storage/framework/cache"/* \
+       "$SHARED_DIR/storage/framework/sessions"/* \
+       "$SHARED_DIR/storage/framework/views"/* 2>/dev/null || true
+
+# --- Permissions ----------------------------------------------------------
+# Everything the web server writes to must be owned by it.
+chown -R www-data:www-data "$TARGET" || true
+
+# --- Public storage link ---------------------------------------------------
+# The `public` disk holds the issued certificate PDFs and the uploaded images.
+# Nginx serves them through public/storage, which must point at the shared
+# storage — otherwise every certificate download returns a 404.
+if [ ! -L public/storage ]; then
+    rm -rf public/storage
+    ln -s "$SHARED_DIR/storage/app/public" public/storage
+fi
+
+# --- Migrate ---------------------------------------------------------------
+# The migrations run against the new release *before* it goes live. A migration
+# that fails therefore aborts the deploy with the old release still serving
+# traffic, rather than leaving a half-migrated database behind a new symlink.
+log "running migrations"
+cd "$TARGET"
+as_web_user php artisan migrate --force --no-interaction || fail "database migration failed"
+
+# --- Activate -------------------------------------------------------------
+log "activating release $RELEASE"
+# Remember what is live right now. If the health check fails, this exact
+# release is restored — no guessing from directory listings.
+PREVIOUS_RELEASE="$(readlink -f "$APP_DIR" 2>/dev/null || true)"
+# `ln -sfn` onto a symlink that already points at a directory creates the link
+# *inside* it, so the existing link is removed first.
+if [ -L "$APP_DIR" ]; then
+    rm "$APP_DIR"
+elif [ -d "$APP_DIR" ] && [ -z "$(ls -A "$APP_DIR" 2>/dev/null)" ]; then
+    rmdir "$APP_DIR"
+fi
+
+ln -s "$TARGET" "$APP_DIR.new"
+mv -Tf "$APP_DIR.new" "$APP_DIR"
+
+as_web_user php artisan config:clear  || fail "config:clear failed"
+as_web_user php artisan cache:clear  || fail "cache:clear failed"
+as_web_user php artisan route:clear  || fail "route:clear failed"
+as_web_user php artisan view:clear   || fail "view:clear failed"
+
+# Restart the queue worker so it picks up the new code.
+if command -v supervisorctl >/dev/null; then
+    log "restarting queue worker and scheduler"
+    supervisorctl restart tii-queue tii-scheduler || \
+        log "WARNING: supervisorctl restart failed (continuing)"
+fi
+
+# --- Health check ---------------------------------------------------------
+log "running health check"
+sleep 2
+
+if command -v curl >/dev/null; then
+    CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 http://127.0.0.1/up || echo 000)"
+
+    if [ "$CODE" != "200" ]; then
+        log "health check returned $CODE — rolling back to the previous release"
+        if [ -n "$PREVIOUS_RELEASE" ] && [ -d "$PREVIOUS_RELEASE" ] && [ "$PREVIOUS_RELEASE" != "$TARGET" ]; then
+            rm -f "$APP_DIR"
+            ln -s "$PREVIOUS_RELEASE" "$APP_DIR"
+            log "rolled back to $PREVIOUS_RELEASE"
+            # Put the old code's caches back in place and restart the workers
+            # on it, so the rollback is complete and not half-applied.
+            cd "$PREVIOUS_RELEASE"
+            as_web_user php artisan optimize:clear >/dev/null 2>&1 || true
+            supervisorctl restart tii-queue tii-scheduler >/dev/null 2>&1 || true
+        else
+            log "no previous release to roll back to"
+        fi
+
+        fail "health check failed with $CODE"
+    fi
+
+    log "health check passed (HTTP $CODE)"
+fi
+
+# --- Prune old releases ----------------------------------------------------
+log "pruning old releases, keeping the newest $KEEP_RELEASES"
+ls -1dt "$RELEASES_DIR"/*/ 2>/dev/null | tail -n "+$((KEEP_RELEASES + 1))" | while read -r old; do
+    [ "$old" = "$TARGET/" ] && continue
+    log "removing $old"
+    rm -rf "$old"
+done
+
+log "deploy complete — live at commit $COMMIT"

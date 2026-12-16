@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CertificateController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\CourseController;
@@ -31,6 +32,16 @@ Route::post('/chat/ticket', [ChatController::class, 'createTicket'])->name('chat
 Route::post('/chat/ai', [ChatController::class, 'askAi'])->name('chat.ai')->middleware('throttle:20,1');
 
 Route::get('/sitemap.xml', [\App\Http\Controllers\SeoController::class, 'sitemap'])->name('sitemap');
+
+// Public certificate verification — an employer or partner must be able to
+// check a certificate without an account.
+Route::get('/verify/certificate', [CertificateController::class, 'verify'])
+    ->name('certificates.verify.lookup')
+    ->middleware('throttle:30,1');
+
+Route::get('/verify/certificate/{number}', [CertificateController::class, 'verify'])
+    ->name('certificates.verify')
+    ->middleware('throttle:30,1');
 
 // Live subscriber count (mirrors the reference's /api/youtube/subscribers).
 Route::get('/api/youtube/subscribers', [\App\Http\Controllers\SeoController::class, 'youtubeSubscribers'])->name('api.youtube.subscribers');

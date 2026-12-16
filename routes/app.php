@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\BillingController;
+use App\Http\Controllers\CertificateController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EnrollmentController;
 use App\Http\Controllers\LearnController;
@@ -23,6 +25,15 @@ Route::middleware(['auth', 'approved'])->group(function () {
     Route::get('/learn/{course:slug}', [LearnController::class, 'show'])->name('learn.show');
     Route::get('/learn/{course:slug}/{lesson}', [LearnController::class, 'lesson'])->name('learn.lesson');
     Route::post('/learn/progress', [LearnController::class, 'progress'])->name('learn.progress')->middleware('throttle:60,1');
+
+    // Certificates
+    Route::get('/certificates', [CertificateController::class, 'index'])->name('certificates.index');
+    Route::post('/certificates/{course:slug}', [CertificateController::class, 'store'])->name('certificates.store');
+    Route::get('/certificates/{certificate}/download', [CertificateController::class, 'download'])->name('certificates.download');
+
+    // Billing and receipts
+    Route::get('/billing', [BillingController::class, 'index'])->name('billing.index');
+    Route::get('/billing/{enrollment}/receipt', [BillingController::class, 'receipt'])->name('billing.receipt');
 
     // Support portal
     Route::get('/support', [SupportController::class, 'index'])->name('support.index');

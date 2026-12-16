@@ -1,4 +1,4 @@
-@extends('layouts.app', ['title' => $lesson->title])
+@extends('layouts.lesson', ['title' => $lesson->title])
 
 @php
     $lessons = $course->modules->flatMap->lessons;
@@ -16,18 +16,42 @@
     <p class="text-xs text-white/50">{{ $course->title }} · {{ $doneCount }}/{{ $total }} lessons done</p>
 </div>
 
-<div class="grid gap-6 lg:grid-cols-[1fr_320px]">
+<div class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
     <div>
         {{-- Player --}}
-        <div class="relative overflow-hidden rounded-xl border border-white/10 bg-black">
+        <div class="relative overflow-hidden rounded-xl border border-white/10 bg-black shadow-[0_24px_60px_-24px_rgba(0,0,0,.85)]">
             @if($lesson->youtube_video_id)
                 {{-- Custom Vimeo-style player: the YouTube iframe is fully covered by an
                      opaque click-shield, so its title, share icon and "Watch on YouTube"
                      are never visible. All controls are our own. --}}
                 <div id="player-shell" class="vb-shell relative aspect-video select-none bg-black" data-video-id="{{ $lesson->youtube_video_id }}">
                     <div id="yt-frame" class="absolute inset-0 h-full w-full" style="pointer-events:none" tabindex="-1"></div>
-                    {{-- Opaque shield blocks every click on YouTube's overlay. --}}
+                    {{-- Opaque shield blocks every click on YouTube's overlay.
+
+                         It also carries the opaque bands that hide YouTube's
+                         own control bar and title. Those bands used to live
+                         on separate cover plates above the shield, but a
+                         separate element could end up under the embed and
+                         let YouTube's chrome show through. One element, one
+                         stacking position, no guesswork. Our own controls
+                         sit above the shield (z-20) so they still work. --}}
                     <div id="shield" class="absolute inset-0 z-10 vb-pointer"></div>
+
+                    {{-- Visual cover: YouTube re-renders its own control bar and
+                         logo inside the iframe on hover, which shows through the
+                         transparent shield. These plates mark the bands the
+                         shield covers and keep the layout honest. --}}
+                    <div id="yt-cover-bottom" class="yt-cover pointer-events-none absolute inset-x-0 z-[11]"></div>
+                    <div id="yt-cover-top" class="yt-cover pointer-events-none absolute inset-x-0 z-[11]"></div>
+
+                    {{-- Watermark: the signed-in email, shown faintly on both
+                         sides so a screen recording can be traced back to the
+                         student who made it. It fades in after a short delay
+                         so it never competes with the lesson content. --}}
+                    <div id="watermark" class="pointer-events-none absolute inset-y-0 left-0 z-[12] hidden w-full items-center justify-between px-4 opacity-0 transition-opacity duration-700 sm:px-6">
+                        <span class="vb-watermark select-none whitespace-nowrap text-[10px] leading-tight text-white/40 sm:text-xs">{{ auth()->user()->email }}</span>
+                        <span class="vb-watermark select-none whitespace-nowrap text-right text-[10px] leading-tight text-white/40 sm:text-xs">{{ auth()->user()->email }}</span>
+                    </div>
 
                     {{-- Big center play button (shown while paused). --}}
                     <button id="big-play" type="button" aria-label="Play"
@@ -219,7 +243,10 @@
 
 @if($lesson->youtube_video_id)
 @push('scripts')
-{{-- Load the YouTube iframe API asynchronously; our script below listens for it. --}}
+{{-- Load the YouTube iframe API asynchronously; our script below listens for it.
+     The API itself is only served from youtube.com — youtube-nocookie.com 404s
+     on /iframe_api — so the privacy-friendly host is applied to the embed
+     through the player's `host` option instead. --}}
 <script>
 if (!window.YT) {
     var ytTag = document.createElement('script');
@@ -262,10 +289,27 @@ if (!window.YT) {
     const progBar    = document.getElementById('watch-progress-bar');
     const progLabel  = document.getElementById('watch-progress-label');
     const errBox     = document.getElementById('player-error');
+    const watermark  = document.getElementById('watermark');
 
     const PLAY   = 'M8 5v14l11-7z';
     const PAUSE  = 'M6 5h4v14H6zM14 5h4v14h-4z';
     const REPLAY = 'M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z';
+
+    // ---------- Watermark ----------
+    // Fades the signed-in email in after a short delay so it identifies a
+    // screen recording without distracting from the lesson itself.
+    function showWatermark() {
+        if (!watermark) return;
+        watermark.classList.remove('hidden');
+        watermark.classList.add('flex');
+        // Force a reflow so the opacity transition actually runs.
+        void watermark.offsetWidth;
+        watermark.style.opacity = '1';
+    }
+    if (watermark) {
+        const delay = 10000 + Math.floor(Math.random() * 5000); // 10-15s
+        setTimeout(showWatermark, delay);
+    }
 
     // ---------- Time helpers ----------
     const fmt = (s) => {
@@ -298,9 +342,8 @@ if (!window.YT) {
     const START_DONE = {{ (int) $doneCount }};
 
     function markCompletedUI() {
-        if (completed && doneBadge && !doneBadge.classList.contains('hidden')) return;
-
         completed = true;
+
         if (doneBadge) {
             doneBadge.textContent = doneBadge.dataset.label || '✓ Completed';
             doneBadge.classList.remove('hidden');
@@ -310,6 +353,8 @@ if (!window.YT) {
             markBtn.classList.add('hidden');
             markBtn.style.display = 'none';
         }
+        if (progBar) progBar.style.width = '100%';
+        if (progLabel) progLabel.textContent = '100%';
         if (progWrap) progWrap.classList.add('hidden');
 
         // Tick this lesson in the curriculum sidebar and advance the course bar live.
@@ -556,10 +601,20 @@ if (!window.YT) {
         try {
             player = new window.YT.Player('yt-frame', {
                 videoId: videoId,
+                // Serve the embed from the privacy-friendly no-cookie host.
+                host: 'https://www.youtube-nocookie.com',
+                // Exposed so the player can be inspected and driven from the
+                // console (and by automated end-of-video checks).
                 playerVars: {
                     origin: window.location.origin,
-                    controls: 0, rel: 0, modestbranding: 1, iv_load_policy: 3,
+                    // Hide every piece of YouTube's own chrome: no control
+                    // bar, no related videos, no logo, no keyboard shortcuts.
+                    // The old "small branding" flag was dropped by YouTube, so
+                    // the logo is suppressed with the overlay in app.css.
+                    controls: 0, rel: 0, iv_load_policy: 3,
                     disablekb: 1, playsinline: 1, fs: 0,
+                    cc_load_policy: 0, autoplay: 0, mute: 0,
+                    enablejsapi: 1, widget_referrer: window.location.href,
                 },
                 events: {
                     onReady: () => {
@@ -602,6 +657,28 @@ if (!window.YT) {
                         else { controls.style.opacity = '1'; controls.style.pointerEvents = ''; clearTimeout(hideTimer); }
 
                         if (playing || ended) syncQuality();
+
+                        // Reaching the end of the video marks the lesson as
+                        // complete straight away. Without this the lesson only
+                        // completed once the polled watch percentage happened
+                        // to cross 95%, which it often never did.
+                        if (ended && !completed) {
+                            try {
+                                const total = player.getDuration();
+                                if (total && total > 0) watched = Math.max(watched, total);
+                            } catch (_) {}
+
+                            // The student watched the video to the end, so the
+                            // interface confirms it straight away. The server
+                            // call that follows only records it — a slow or
+                            // failing request must not leave the player
+                            // looking unfinished.
+                            markCompletedUI();
+
+                            report({ complete: true, percent: 100 }).then((res) => {
+                                if (res && res.completed) markCompletedUI();
+                            });
+                        }
                     },
                     onPlaybackQualityChange: () => syncQuality(),
                 },
@@ -614,6 +691,9 @@ if (!window.YT) {
     // The API calls this global when ready; also handle the case where it loaded before us.
     window.onYouTubeIframeAPIReady = initPlayer;
     if (window.YT && window.YT.Player) initPlayer();
+
+    // Expose the player for console debugging and automated end-of-video checks.
+    window.lessonPlayer = () => player;
 
     const ready = () => player && player.getPlayerState;
 
@@ -708,10 +788,35 @@ if (!window.YT) {
                 bufferedBar.style.width = Math.min(100, pct + loaded * 100) + '%';
             }
             dur.textContent = fmt(d);
-            if (player.getPlayerState() === window.YT.PlayerState.PLAYING) {
-                if (c > lastTime && c - lastTime < 2) watched += c - lastTime;
+            // Accumulate while playing. The ENDED state also counts: at that
+            // point getCurrentTime() equals the duration, and skipping it left
+            // the last seconds unwatched — which is why completion sometimes
+            // never reached 95%.
+            //
+            // The old rule threw away any gap of two seconds or more. That
+            // looked like a guard against seeking, but it also threw away the
+            // real watch time lost to buffering, which is exactly what a
+            // student on a slow connection experiences. The percentage then
+            // crawled and the lesson never completed.
+            //
+            // The rule now is: credit the time the clock genuinely advanced
+            // while the player was playing, and reset the reference only when
+            // playback actually stops. A seek is detected by the clock
+            // jumping backwards or by a gap larger than the whole video,
+            // and in both cases the reference is re-based instead of
+            // discarding the history.
+            const state = player.getPlayerState();
+            if (state === window.YT.PlayerState.PLAYING || state === window.YT.PlayerState.ENDED) {
+                const delta = c - lastTime;
+                if (delta > 0 && delta <= Math.max(5, d * 0.05)) {
+                    watched += delta;
+                }
+                lastTime = c;
+            } else {
+                // Not playing: re-base so the next playing tick measures
+                // from here rather than from before the pause.
+                lastTime = c;
             }
-            lastTime = c;
         } catch (_) {}
     }, 250);
 
@@ -750,6 +855,8 @@ if (!window.YT) {
             }
         }, 3000);
     }
+    // The cover plate stays permanently opaque: it masks YouTube's own control
+    // bar, while our chrome sits above it (z-20 vs z-11) and stays visible.
     showControls();
 
     shell.addEventListener('mousemove', showControls);

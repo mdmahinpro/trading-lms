@@ -1,10 +1,12 @@
 @php
     $items = [
-        ['label' => 'Dashboard', 'route' => 'dashboard', 'icon' => '▦'],
-        ['label' => 'My Courses', 'route' => 'my.courses', 'icon' => '▣'],
-        ['label' => 'Browse Courses', 'route' => 'courses.index', 'icon' => '✎'],
-        ['label' => 'Support', 'route' => 'support.index', 'icon' => '☏'],
-        ['label' => 'My Account', 'route' => 'account.edit', 'icon' => '◎'],
+        ['label' => 'Dashboard', 'route' => 'dashboard', 'icon' => 'dashboard'],
+        ['label' => 'My Courses', 'route' => 'my.courses', 'icon' => 'courses'],
+        ['label' => 'Certificates', 'route' => 'certificates.index', 'icon' => 'certificate'],
+        ['label' => 'Billing', 'route' => 'billing.index', 'icon' => 'billing'],
+        ['label' => 'Browse Courses', 'route' => 'courses.index', 'icon' => 'browse'],
+        ['label' => 'Support', 'route' => 'support.index', 'icon' => 'support'],
+        ['label' => 'My Account', 'route' => 'account.edit', 'icon' => 'account'],
     ];
 @endphp
 
@@ -22,14 +24,14 @@
     @foreach($items as $it)
         <a href="{{ route($it['route']) }}"
            class="flex items-center gap-3 rounded-lg px-3 py-2.5 {{ request()->routeIs($it['route']) ? 'bg-[var(--color-gold)]/10 font-semibold text-[var(--color-gold)]' : 'text-white/60 hover:bg-white/5 hover:text-white' }}">
-            <span class="w-4 text-center text-xs opacity-70">{{ $it['icon'] }}</span>
+            @include('partials.nav-icon', ['icon' => $it['icon']])
             {{ $it['label'] }}
         </a>
     @endforeach
 
     @if(auth()->user()->is_admin)
         <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-white/60 hover:bg-white/5 hover:text-white">
-            <span class="w-4 text-center text-xs opacity-70">⚙</span> Admin panel
+            @include('partials.nav-icon', ['icon' => 'settings']) Admin panel
         </a>
     @endif
 

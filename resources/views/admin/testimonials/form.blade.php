@@ -20,7 +20,7 @@
         </div>
         <div>
             <label class="mb-1 block text-xs text-white/50">Rating</label>
-            <select name="rating" class="field">
+            <select name="rating" class="field-select">
                 @for($i = 5; $i >= 1; $i--)
                     <option value="{{ $i }}" @selected(old('rating', $testimonial->rating) == $i)>{{ $i }} star{{ $i > 1 ? 's' : '' }}</option>
                 @endfor
@@ -28,7 +28,7 @@
         </div>
         <div>
             <label class="mb-1 block text-xs text-white/50">Language</label>
-            <select name="language" class="field">
+            <select name="language" class="field-select">
                 <option value="en" @selected(old('language', $testimonial->language) === 'en')>English</option>
                 <option value="bn" @selected(old('language', $testimonial->language) === 'bn')>Bangla</option>
             </select>

@@ -12,12 +12,14 @@
     <div class="container-site">
         <div class="grid gap-10 pb-12 md:grid-cols-4">
             <div class="md:col-span-2">
-                <a href="{{ route('home') }}" class="inline-block">
+                <a href="{{ route('home') }}" class="inline-flex items-center gap-3">
                     @if($logo = setting('brand.logo'))
-                        <img src="{{ $logo }}" alt="{{ setting('brand.name') }}" class="h-10 w-auto">
-                    @else
-                        <span class="text-xl font-extrabold text-gold-gradient">{{ setting('brand.logo_text', 'Trading Path') }}</span>
+                        <img src="{{ $logo }}" alt="" aria-hidden="true" class="h-10 w-10 shrink-0 rounded-[10px] object-cover ring-1 ring-white/10">
                     @endif
+                    <span class="flex flex-col leading-none">
+                        <span class="text-[15px] font-extrabold text-white">{{ setting('brand.name', 'Trust Income Idea') }}</span>
+                        <span class="mt-1 text-[9px] font-semibold uppercase tracking-[0.18em] text-[var(--color-gold)]">{{ setting('brand.tagline', 'Professional Forex & Income Education') }}</span>
+                    </span>
                 </a>
                 <p class="mt-4 max-w-md text-sm leading-relaxed text-white/55">{{ setting('footer.about') }}</p>
                 <div class="mt-5 flex gap-3">
@@ -50,12 +52,18 @@
                     <li class="flex items-center gap-2"><span class="text-[var(--color-gold)]">●</span>{{ setting('contact.availability') }}</li>
                     <li class="flex items-center gap-2"><span class="text-[var(--color-gold)]">●</span>Encrypted &amp; secure</li>
                     <li class="pt-1"><a href="mailto:{{ setting('contact.email') }}" class="hover:text-white">{{ setting('contact.email') }}</a></li>
+                    <li class="pt-1"><a href="https://trustincomeidea.com" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 hover:text-white">
+                        <svg class="h-3.5 w-3.5 text-[var(--color-gold)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 010 18a15 15 0 010-18z"/>
+                        </svg>
+                        trustincomeidea.com
+                    </a></li>
                 </ul>
             </div>
         </div>
 
         <div class="flex flex-col items-center justify-between gap-3 border-t border-white/10 py-6 text-xs text-white/40 md:flex-row">
-            <p>{{ setting('footer.copyright') }}</p>
+            <p>&copy; {{ date('Y') }} {{ setting('brand.name', 'Trust Income Idea') }}. All rights reserved.</p>
             <p>Trading involves risk. No profit is guaranteed.</p>
         </div>
     </div>

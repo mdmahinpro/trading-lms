@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Mail\EnrollmentApproved;
 use App\Models\Enrollment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
@@ -37,14 +38,7 @@ class EnrollmentController extends Controller
 
         $enrollment->update(['status' => Enrollment::APPROVED, 'approved_at' => now()]);
 
-        try {
-            Mail::raw(
-                "Hi {$enrollment->user->name},\n\nYour enrollment in \"{$course->title}\" has been approved. It is now in your My Courses.\n\n".route('dashboard'),
-                fn ($m) => $m->to($enrollment->user->email)->subject('Course access approved')
-            );
-        } catch (\Throwable $e) {
-            report($e);
-        }
+        Mail::to($enrollment->user->email)->queue(new EnrollmentApproved($enrollment, route('dashboard')));
 
         return back()->with('status', 'Enrollment approved — the course now appears in the student\'s My Courses.');
     }

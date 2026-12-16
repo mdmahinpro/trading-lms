@@ -25,6 +25,9 @@
             <label class="flex items-center gap-2 text-sm text-white/60">
                 <input type="checkbox" name="remember"> Remember me
             </label>
+            <div class="text-right">
+                <a href="{{ route('password.request') }}" class="text-xs text-white/50 underline hover:text-white/80">Forgot your password?</a>
+            </div>
             <button class="btn-gold w-full">Log in</button>
         </form>
 

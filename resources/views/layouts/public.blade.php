@@ -13,9 +13,8 @@
     <meta property="og:url" content="{{ url()->current() }}">
     <link rel="canonical" href="{{ url()->current() }}">
 
-    @if($favicon = setting('brand.logo'))
-        <link rel="icon" href="{{ $favicon }}">
-    @endif
+    <link rel="icon" href="/images/brand/favicon.png" type="image/png">
+    <link rel="apple-touch-icon" href="/images/brand/logo-mark.jpg">
 
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="/poppins.css">

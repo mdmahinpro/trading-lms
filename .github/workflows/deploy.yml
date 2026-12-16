@@ -1,0 +1,100 @@
+name: Deploy to VPS
+
+# Pushes the site to the Hostinger KVM VPS whenever main changes.
+#
+# The workflow SSHes into the server and runs deploy/deploy.sh, which builds a
+# release, activates it only after it passes a health check, and rolls back
+# automatically if the site does not come up.
+#
+# Setup required once (see notes/VPS-DEPLOYMENT.md):
+#   1. An SSH key pair, with the public key added to the VPS as deploy key.
+#   2. The private key contents stored as the GitHub Actions secret
+#      VPS_SSH_KEY.
+#   3. The remaining secrets: VPS_HOST, VPS_USER and VPS_KNOWN_HOSTS.
+#   4. The site address checked after deploying is set in the workflow below.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Never let two deploys run at once — a half-finished release would fight the
+# symlink swap with the next one.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to production
+    runs-on: ubuntu-latest
+
+    # Only run when the pushed commit is on main. Nothing else should be able
+    # to trigger a production deploy.
+    if: github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Check the code is sane before deploying it
+        # A push that breaks the test suite should never reach production.
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo, curl, gd, fileinfo, zip
+          coverage: none
+
+      - name: Set up Composer
+        uses: ramsey/composer-install@v3
+        with:
+          composer-options: --no-interaction --no-progress
+          # The application's own composer.json pins every dependency, so the
+          # lock file is honoured exactly as it is on the server.
+
+      - name: Run the test suite
+        run: php artisan test
+
+      - name: Set up the SSH key
+        # The private key never leaves this job.
+        run: |
+          install -m 700 -d ~/.ssh
+          echo "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+
+          # Stop Git from asking to confirm the host key. The host key is
+          # pinned in VPS_KNOWN_HOSTS; if that secret is not set, fall back to
+          # accepting the key on first contact.
+          if [ -n "${{ secrets.VPS_KNOWN_HOSTS }}" ]; then
+            echo "${{ secrets.VPS_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          else
+            ssh-keyscan -H "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts
+          fi
+
+      - name: Deploy
+        env:
+          DEPLOY_BRANCH: main
+          DEPLOY_REPO: ${{ vars.DEPLOY_REPO || 'https://github.com/mdmahinpro/trading-lms.git' }}
+        run: |
+          ssh -i ~/.ssh/deploy_key \
+              -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile=~/.ssh/known_hosts \
+              "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" \
+              'sudo -u www-data /var/www/shared/deploy.sh'
+
+      - name: Verify the site is up
+        run: |
+          for i in $(seq 1 10); do
+            CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://trustincomeidea.com/up || echo 000)
+            echo "attempt $i: $CODE"
+            if [ "$CODE" = "200" ]; then
+              echo "site is healthy"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "site did not come up healthy" >&2
+          exit 1

@@ -37,6 +37,20 @@ return [
 
     'mailers' => [
 
+        /*
+         | Primary mailer. Set MAIL_MAILER=failover in production so a broken
+         | or quota-exhausted SMTP provider falls back to the log driver instead
+         | of silently dropping the message.
+         */
+        'failover' => [
+            'transport' => 'failover',
+            'mailers' => [
+                'smtp',
+                'log',
+            ],
+            'retry_after' => 60,
+        ],
+
         'smtp' => [
             'transport' => 'smtp',
             'scheme' => env('MAIL_SCHEME'),

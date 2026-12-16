@@ -26,7 +26,25 @@ yarn-error.log
 /.devdb/data/
 /.devdb/logs/
 
+# Local demo files — env copies, logs and notes may contain credentials
+/.devdb/.env.*
+/.devdb/*.log
+/.devdb/*.err
+/.devdb/DEMO-NOTES.md
+/.devdb/*.mjs
+/.devdb/*.png
+/.devdb/*.txt
+/.devdb/*.php
+/.devdb/*.jpg
+/.devdb/*.jpeg
+/.devdb/*.json
+
 # Database exports — may contain real student data, never commit
 /notes/exports/
 *.sql
 !storage/**/.gitignore
+
+# Backup material — the encryption key must never reach the repository
+/storage/app/backups/
+/storage/backup-keys/
+*.backup-key

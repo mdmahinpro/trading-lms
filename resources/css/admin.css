@@ -1,0 +1,144 @@
+
+/* Admin panel styles.
+   A separate Vite entry point from app.css, so it needs its own Tailwind
+   import and a reference to the shared theme tokens. */
+@import 'tailwindcss';
+@reference './app.css';
+
+@source "../**/*.blade.php";
+@source "../**/*.js";
+
+/* ==================================================================
+   Admin panel
+   A tighter, darker shell than the public site: dense rows, quiet
+   surfaces, and gold reserved for the current item.
+   ================================================================== */
+
+.admin-shell {
+    @apply bg-[#0a0a0a] text-white;
+    font-feature-settings: "cv02", "cv03", "cv04";
+}
+
+/* Sidebar groups: a small uppercase heading that separates sections. */
+.admin-group-label {
+    @apply mb-1.5 mt-5 block px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-white/30 first:mt-0;
+}
+
+.admin-nav-link {
+    @apply relative flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium text-white/55 transition-colors duration-150;
+}
+.admin-nav-link:hover {
+    @apply bg-white/[0.05] text-white;
+}
+.admin-nav-link.is-active {
+    @apply bg-[var(--color-gold)]/10 font-semibold text-[var(--color-gold)];
+}
+/* A slim gold rail marks the active item, like the reference site's rails. */
+.admin-nav-link.is-active::before {
+    content: "";
+    position: absolute;
+    left: -0.75rem;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 3px;
+    height: 1.1rem;
+    border-radius: 0 3px 3px 0;
+    background: var(--color-gold);
+}
+/* Navigation icon tile. The inner SVG keeps a fixed box so every item in the
+   menu has the same optical weight — the old unicode glyphs each rendered at
+   their own size and baseline. The base rule lives in app.css so the student
+   navigation can reuse the same component. */
+.admin-nav-icon {
+    @apply flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-white/[0.05] text-white/45;
+}
+.admin-nav-icon > svg {
+    @apply h-[14px] w-[14px];
+}
+.admin-nav-link.is-active .admin-nav-icon {
+    @apply bg-[var(--color-gold)]/15 text-[var(--color-gold)];
+}
+.admin-nav-badge {
+    @apply ml-auto rounded-full bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-white/60;
+}
+
+/* Main admin surface. */
+.admin-panel {
+    @apply rounded-2xl border border-white/[0.08] bg-[#101010];
+}
+.admin-panel-head {
+    @apply flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] px-5 py-4;
+}
+.admin-panel-title {
+    @apply text-sm font-semibold tracking-tight text-white;
+}
+.admin-panel-body {
+    @apply p-5;
+}
+
+/* Rows inside admin tables and the curriculum. */
+.admin-row {
+    @apply flex flex-wrap items-center gap-2 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5 transition-colors duration-150;
+}
+.admin-row:hover {
+    @apply border-white/[0.12] bg-white/[0.04];
+}
+.admin-row.is-saving {
+    @apply opacity-60;
+}
+
+/* A quiet "saved" marker that replaces a toast for background autosaves. */
+.admin-saved-hint {
+    @apply inline-flex items-center gap-1 text-[11px] font-medium text-emerald-400/90 transition-opacity duration-300;
+}
+
+/* Busy spinner used on buttons while a request is in flight. */
+.admin-spinner {
+    display: inline-block;
+    width: 0.85rem;
+    height: 0.85rem;
+    border: 2px solid rgba(255, 255, 255, .25);
+    border-top-color: currentColor;
+    border-radius: 50%;
+    animation: admin-spin .7s linear infinite;
+}
+@keyframes admin-spin { to { transform: rotate(360deg); } }
+
+/* Stat tile used on the dashboard. */
+.admin-stat {
+    @apply relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101010] p-5 transition-all duration-200;
+}
+.admin-stat:hover {
+    @apply -translate-y-0.5 border-[var(--color-gold)]/30;
+}
+.admin-stat-label {
+    @apply text-[10px] font-bold uppercase tracking-[0.16em] text-white/40;
+}
+.admin-stat-value {
+    @apply mt-2 text-3xl font-bold tabular-nums;
+}
+
+/* Sticky sub-header used by the course editor. */
+.admin-sticky-bar {
+    @apply sticky top-0 z-30 -mx-6 mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] bg-[#0a0a0a]/95 px-6 py-3 backdrop-blur;
+}
+
+/* A "saved" flash that fades out on its own. */
+.admin-flash {
+    @apply mb-4 flex items-start gap-2 rounded-xl border px-4 py-3 text-sm;
+}
+
+/* Lesson row status dot. */
+.admin-dot {
+    @apply h-1.5 w-1.5 shrink-0 rounded-full;
+}
+
+/* Skeleton shimmer for the curriculum while it loads. */
+.admin-skeleton {
+    @apply animate-pulse rounded-lg bg-white/[0.05];
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .admin-spinner { animation-duration: 2s; }
+    .admin-stat, .admin-row { transition: none; }
+}

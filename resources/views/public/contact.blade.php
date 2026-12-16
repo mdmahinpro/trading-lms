@@ -1,29 +1,18 @@
 @extends('layouts.public', ['title' => 'Contact Us — '.setting('brand.name'), 'metaDescription' => 'Get in touch with our support team by email, ticket or Telegram.'])
 
 @section('content')
-<section class="border-b border-white/10 bg-gradient-to-b from-[#0a0a0a] to-black py-16">
+<section class="border-b border-white/10 bg-gradient-to-b from-[#0a0a0a] to-black section-pad">
     <div class="container-site text-center">
         <p class="eyebrow">Support</p>
-        <h1 class="mt-3 text-4xl font-extrabold">Contact <span class="text-gold-gradient">Us</span></h1>
-        <p class="mx-auto mt-3 max-w-lg text-sm text-white/55">{{ setting('contact.response_time') }} · {{ setting('contact.availability') }}</p>
+        <h1 class="mt-3 text-[2.5rem] font-bold leading-[1.2] sm:text-[3.25rem]">Contact <span class="text-gold-gradient">Us</span></h1>
+        <p class="mx-auto mt-3 max-w-lg copy-muted">{{ setting('contact.response_time') }} · {{ setting('contact.availability') }}</p>
     </div>
 </section>
 
-<section class="py-16">
+<section class="section-pad">
     <div class="container-site grid gap-8 lg:grid-cols-[1fr_1.2fr]">
-        <div class="space-y-3">
-            <a href="mailto:{{ setting('contact.email') }}" class="card-dark block p-5">
-                <p class="text-sm font-semibold">✉ Email</p>
-                <p class="mt-1 text-xs text-white/50">{{ setting('contact.email') }}</p>
-            </a>
-            <a href="{{ route('support.index') }}" class="card-dark block p-5">
-                <p class="text-sm font-semibold">☏ Support Ticket</p>
-                <p class="mt-1 text-xs text-white/50">Log in to open and track a ticket</p>
-            </a>
-            <a href="{{ setting('social.telegram_main', '#') }}" target="_blank" rel="noopener" class="card-dark block p-5">
-                <p class="text-sm font-semibold">➤ Telegram</p>
-                <p class="mt-1 text-xs text-white/50">{{ setting('social.telegram_public_id') }}</p>
-            </a>
+        <div>
+            @include('partials.contact-channels')
         </div>
 
         <div class="card-dark p-6">

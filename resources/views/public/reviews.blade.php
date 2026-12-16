@@ -1,22 +1,22 @@
 @extends('layouts.public', ['title' => 'Student Reviews — '.setting('brand.name'), 'metaDescription' => 'Real reviews from real students.'])
 
 @section('content')
-<section class="border-b border-white/10 bg-gradient-to-b from-[#0a0a0a] to-black py-16">
+<section class="border-b border-white/10 bg-gradient-to-b from-[#0a0a0a] to-black section-pad">
     <div class="container-site text-center">
         <p class="eyebrow">Testimonials</p>
-        <h1 class="mt-3 text-4xl font-extrabold">Student <span class="text-gold-gradient">Reviews</span></h1>
-        <p class="mx-auto mt-3 max-w-lg text-sm text-white/55">Every review here is from a real student.</p>
+        <h1 class="mt-3 text-[2.5rem] font-bold leading-[1.2] sm:text-[3.25rem]">Student <span class="text-gold-gradient">Reviews</span></h1>
+        <p class="mx-auto mt-3 max-w-lg copy-muted">Every review here is from a real student.</p>
     </div>
 </section>
 
-<section class="py-16">
+<section class="section-pad">
     <div class="container-site grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         @forelse($testimonials as $t)
             <figure class="card-dark p-6">
                 <div class="mb-3 flex gap-0.5 text-[var(--color-gold)]">
                     @for($i = 0; $i < $t->rating; $i++)<span>★</span>@endfor
                 </div>
-                <blockquote class="text-sm leading-relaxed text-white/75">“{{ $t->quote }}”</blockquote>
+                <blockquote class="copy">“{{ $t->quote }}”</blockquote>
                 <figcaption class="mt-4 flex items-center gap-3">
                     @if($t->photo)
                         <img src="{{ asset('storage/'.$t->photo) }}" alt="{{ $t->name }}" class="h-9 w-9 rounded-full object-cover">

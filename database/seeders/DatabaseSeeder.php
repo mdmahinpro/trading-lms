@@ -40,41 +40,49 @@ class DatabaseSeeder extends Seeder
          *   Student: user@techely.com  / user@techely.com
          * Safe to delete later from Admin → Users once real users exist.
          * ---------------------------------------------------------- */
-        User::updateOrCreate(
-            ['email' => 'admin@techely.com'],
-            [
+        // The demo accounts keep their password once it exists: a re-seed
+        // must not lock the demo owner out of an account they already use.
+        // A brand new account still gets the documented demo password.
+        $demoAccounts = [
+            'admin@techely.com' => [
                 'name' => 'Admin (techely)',
-                'phone' => '',
-                'password' => Hash::make('admin@techely.com'),
-                'status' => User::APPROVED,
+                'password' => 'admin@techely.com',
                 'is_admin' => true,
-                'approved_at' => now(),
-                'email_verified_at' => now(),
-            ]
-        );
-
-        $testStudent = User::updateOrCreate(
-            ['email' => 'user@techely.com'],
-            [
+            ],
+            'user@techely.com' => [
                 'name' => 'Demo Student',
-                'phone' => '',
-                'password' => Hash::make('user@techely.com'),
-                'status' => User::APPROVED,
+                'password' => 'user@techely.com',
                 'is_admin' => false,
-                'approved_at' => now(),
-                'email_verified_at' => now(),
-            ]
-        );
+            ],
+        ];
+
+        foreach ($demoAccounts as $email => $attrs) {
+            $user = User::firstOrNew(['email' => $email]);
+            $user->name = $attrs['name'];
+            $user->phone = '';
+            $user->status = User::APPROVED;
+            $user->is_admin = $attrs['is_admin'];
+            $user->approved_at = now();
+            $user->email_verified_at = now();
+
+            if (! $user->exists) {
+                $user->password = Hash::make($attrs['password']);
+            }
+
+            $user->save();
+        }
+
+        $testStudent = User::where('email', 'user@techely.com')->first();
 
         /* ----------------------------------------------------------
          * Settings — every value here is editable from /admin/settings
          * ---------------------------------------------------------- */
         $settings = [
             // Brand
-            'brand.name' => ['Trading Path Academy', 'string', 'brand'],
-            'brand.tagline' => ['Professional Forex Education', 'string', 'brand'],
-            'brand.logo' => ['', 'image', 'brand'],
-            'brand.logo_text' => ['Trading Path', 'string', 'brand'],
+            'brand.name' => ['Trust Income Idea', 'string', 'brand'],
+            'brand.tagline' => ['Professional Forex & Income Education', 'string', 'brand'],
+            'brand.logo' => ['/images/brand/logo-mark.jpg', 'image', 'brand'],
+            'brand.logo_text' => ['Trust Income Idea', 'string', 'brand'],
 
             // Hero
             'hero.headline_1' => ['The Asia\'s First All-in-One Platform For', 'string', 'hero'],
@@ -87,6 +95,7 @@ class DatabaseSeeder extends Seeder
             'batch.date' => ['2027-01-10 21:00:00', 'string', 'batch'],
             'batch.label' => ['Starting on January 10', 'string', 'batch'],
             'batch.timezone' => ['Asia/Dhaka', 'string', 'batch'],
+            'batch.course_name' => ['Forex Trading Mastery — Live Cohort', 'string', 'batch'],
 
             // Hero feature pills
             'pill.1' => ['Premium Monthly Rewards', 'string', 'hero'],
@@ -141,20 +150,26 @@ class DatabaseSeeder extends Seeder
             'social.instagram_handle' => ['instagram.com/tradingpath', 'string', 'social'],
 
             // Brokers (affiliate links from admin)
+            // The "wordmark" flag marks a logo that already spells the brand
+            // name. Those cards must not repeat the name in a caption, and
+            // they are rendered wide rather than as a square symbol. Exness and
+            // Quotex ship wordmarks; Binance and Pocket Option are symbol-only
+            // assets, so they keep their text label.
             'brokers' => [json_encode([
-                ['name' => 'Exness', 'type' => 'forex', 'url' => '#', 'logo' => 'exness', 'enabled' => true],
-                ['name' => 'Quotex', 'type' => 'binary', 'url' => '#', 'logo' => 'quotex', 'enabled' => true],
-                ['name' => 'Binance', 'type' => 'crypto', 'url' => '#', 'logo' => 'binance', 'enabled' => true],
-                ['name' => 'Pocket Option', 'type' => 'binary', 'url' => '#', 'logo' => 'pocketoption', 'enabled' => true],
+                ['name' => 'Exness', 'type' => 'forex', 'url' => '#', 'logo' => 'exness-white', 'wordmark' => true, 'enabled' => true],
+                ['name' => 'Quotex', 'type' => 'binary', 'url' => '#', 'logo' => 'quotex', 'wordmark' => true, 'enabled' => true],
+                ['name' => 'Binance', 'type' => 'crypto', 'url' => '#', 'logo' => 'binance', 'wordmark' => false, 'enabled' => true],
+                ['name' => 'Pocket Option', 'type' => 'binary', 'url' => '#', 'logo' => 'pocketoption', 'wordmark' => false, 'enabled' => true],
             ]), 'json', 'brokers'],
             'brokers.default' => ['Exness', 'string', 'brokers'],
 
             // Videos / academy
-            'academy.video_1' => ['https://www.youtube.com/watch?v=oUtXKUxQMNk', 'url', 'academy'],
-            'academy.video_2' => ['https://www.youtube.com/watch?v=n6ikPd4FPB0', 'url', 'academy'],
-            'academy.video_1_thumb' => ['', 'string', 'academy'],
-            'academy.video_2_thumb' => ['', 'string', 'academy'],
-            'inside.video_url' => ['https://www.youtube.com/watch?v=oUtXKUxQMNk', 'url', 'academy'],
+            'academy.video_1' => ['https://www.youtube.com/watch?v=2MVNe67zCyY', 'url', 'academy'],
+            'academy.video_2' => ['https://www.youtube.com/watch?v=ZwL11tUfeXg', 'url', 'academy'],
+            'academy.video_1_thumb' => ['/images/videos/forex-beginner-30min.jpg', 'image', 'academy'],
+            'academy.video_2_thumb' => ['/images/videos/forex-full-course-2026.jpg', 'image', 'academy'],
+            'inside.video_url' => ['https://www.youtube.com/watch?v=2MVNe67zCyY', 'url', 'academy'],
+            'inside.video_thumb' => ['/images/videos/forex-beginner-30min.jpg', 'image', 'academy'],
 
             // Testimonials header
             'testimonials.heading' => ['Trusted by 10,000+ Successful Students', 'string', 'testimonials'],
@@ -162,7 +177,7 @@ class DatabaseSeeder extends Seeder
             'testimonials.percent_label' => ['Of Students Were Served Successfully', 'string', 'testimonials'],
 
             // Contact
-            'contact.email' => ['support@tradingpath.test', 'string', 'contact'],
+            'contact.email' => ['support@trustincomeidea.com', 'string', 'contact'],
             'contact.response_time' => ['Within 24 hours for email', 'string', 'contact'],
             'contact.availability' => ['Available 24/7 globally', 'string', 'contact'],
 
@@ -189,6 +204,11 @@ class DatabaseSeeder extends Seeder
 
             // Animations / misc
             'site.maintenance' => ['0', 'boolean', 'system'],
+            'site.maintenance_message' => [
+                'We are updating the site and will be back shortly. If you have already paid, your enrollment is safe — we will confirm by email.',
+                'text',
+                'system',
+            ],
             'analytics.ga4' => ['', 'string', 'analytics'],
             'analytics.meta_pixel' => ['', 'string', 'analytics'],
             'support.tickets_enabled' => ['1', 'boolean', 'support'],
@@ -202,10 +222,19 @@ class DatabaseSeeder extends Seeder
         ];
 
         foreach ($settings as $key => [$value, $type, $group]) {
-            Setting::updateOrCreate(
-                ['key' => $key],
-                ['value' => $value, 'type' => $type, 'group' => $group]
-            );
+            // Settings are seeded once and then owned by the admin panel.
+            // A reseed must not roll back the logo, the hero copy, the
+            // contact details or the API keys that were changed in the
+            // admin — that is the "one change wipes everything" bug.
+            //
+            // The only exception: a row that exists but holds no value at
+            // all is filled in, so a fresh install still gets defaults.
+            $setting = Setting::firstOrNew(['key' => $key]);
+            if (! $setting->exists) {
+                $setting->fill(['value' => $value, 'type' => $type, 'group' => $group])->save();
+            } elseif (($setting->value === null || $setting->value === '') && $value !== '') {
+                $setting->update(['value' => $value]);
+            }
         }
 
         // Settings are read through a forever cache; drop it so a fresh seed is seen immediately.
@@ -213,8 +242,13 @@ class DatabaseSeeder extends Seeder
 
         /* ----------------------------------------------------------
          * Courses (free first by position, then paid)
+         *
+         * firstOrCreate, not updateOrCreate: the seeded courses are only a
+         * starting point. Once the admin has edited a title, a tagline, the
+         * price or the bullets, a later reseed must not silently roll those
+         * edits back — the admin's work has to survive.
          * ---------------------------------------------------------- */
-        $support = Course::updateOrCreate(
+        $support = Course::firstOrCreate(
             ['slug' => 'premium-live-trade-support'],
             [
                 'title' => 'Premium Live Trade Support',
@@ -241,7 +275,7 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        $forex = Course::updateOrCreate(
+        $forex = Course::firstOrCreate(
             ['slug' => 'forex-trading-advance-course'],
             [
                 'title' => 'Forex Trading Advance Course',
@@ -268,7 +302,7 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        $consult = Course::updateOrCreate(
+        $consult = Course::firstOrCreate(
             ['slug' => 'trading-consultation'],
             [
                 'title' => 'Trading Consultation',
@@ -295,13 +329,13 @@ class DatabaseSeeder extends Seeder
         );
 
         // The free support track gets a welcome module so its lesson player works out of the box.
-        $supportModule = Module::updateOrCreate(
+        $supportModule = Module::firstOrCreate(
             ['course_id' => $support->id, 'title' => 'Welcome & Setup'],
             ['day_range' => 'Day 1', 'position' => 1]
         );
-        $supportModule->lessons()->updateOrCreate(
+        $supportModule->lessons()->firstOrCreate(
             ['title' => 'How to use this program'],
-            ['position' => 1, 'youtube_video_id' => null]
+            ['position' => 1]
         );
 
         // Modules + lessons for the flagship course
@@ -326,15 +360,18 @@ class DatabaseSeeder extends Seeder
 
         $pos = 0;
         foreach ($curriculum as $mIndex => [$mTitle, $dayRange, $lessons]) {
-            $module = Module::updateOrCreate(
+            $module = Module::firstOrCreate(
                 ['course_id' => $forex->id, 'title' => $mTitle],
                 ['day_range' => $dayRange, 'position' => $mIndex + 1]
             );
             foreach ($lessons as $lIndex => $lessonTitle) {
                 $pos++;
-                $module->lessons()->updateOrCreate(
+                // Only the position is seeded. The video id and duration are
+                // owned by the admin's playlist import / lesson editor, so
+                // they must survive a reseed instead of being wiped to null.
+                $module->lessons()->firstOrCreate(
                     ['title' => $lessonTitle],
-                    ['position' => $lIndex + 1, 'youtube_video_id' => null]
+                    ['position' => $lIndex + 1]
                 );
             }
         }
@@ -384,17 +421,19 @@ class DatabaseSeeder extends Seeder
         /* ----------------------------------------------------------
          * Static pages
          * ---------------------------------------------------------- */
-        Page::updateOrCreate(['key' => 'about'], [
+        // Static pages are seeded once. The page editor owns the body
+        // afterwards, so a reseed must not roll the copy back.
+        Page::firstOrCreate(['key' => 'about'], [
             'title' => 'About Us',
             'meta_description' => 'Learn how Trading Path Academy helps students grow with step-by-step guidance and smart analysis.',
             'body' => '<p>Trading Path Academy helps students learn forex trading through step-by-step guidance, smart analysis and practical skills that make trading possible.</p><p>We combine live market sessions, structured courses and one-to-one mentorship to help traders build a disciplined, professional approach to the markets.</p><p>Trading involves risk. Choose regulated brokers and always trade with proper risk management.</p>',
         ]);
-        Page::updateOrCreate(['key' => 'terms'], [
+        Page::firstOrCreate(['key' => 'terms'], [
             'title' => 'Terms & Policies',
             'meta_description' => 'Terms and policies for using Trading Path Academy.',
             'body' => '<h3>Acceptance of Terms</h3><p>By accessing this website you agree to these terms. Content is for educational purposes only and is not financial advice.</p><h3>Risk Disclosure</h3><p>Trading forex and CFDs involves significant risk and may not be suitable for every investor. Losses can exceed deposits.</p><h3>Refund Policy</h3><p>Please contact support before purchasing a course to understand our refund terms.</p><h3>No Profit Guarantee</h3><p>We do not and cannot guarantee any trading profit.</p>',
         ]);
-        Page::updateOrCreate(['key' => 'privacy'], [
+        Page::firstOrCreate(['key' => 'privacy'], [
             'title' => 'Privacy Policy',
             'meta_description' => 'How Trading Path Academy collects and protects your data.',
             'body' => '<p>We collect only the information required to provide our services: account details, contact information and VIP status data you submit. We never sell your data.</p><p>Contact support for any data removal request.</p>',
@@ -409,15 +448,16 @@ class DatabaseSeeder extends Seeder
         );
 
         /* ----------------------------------------------------------
-         * Demo student enrollment — the test student is already approved
-         * for the free course so the player can be tried immediately.
+         * Demo enrollments — the test accounts are approved on every seeded
+         * course, so the whole catalogue can be opened without enrolling
+         * by hand each time.
+         *
+         * The rows are created once and left in place: a later reseed must
+         * not drop access, and must not reset the student's lesson
+         * progress. Only the seeded demo accounts are touched.
          * ---------------------------------------------------------- */
-        $freeCourse = Course::where('price', 0)->orderBy('position')->first();
-        if ($testStudent && $freeCourse) {
-            \App\Models\Enrollment::updateOrCreate(
-                ['user_id' => $testStudent->id, 'course_id' => $freeCourse->id],
-                ['status' => 'approved', 'approved_at' => now()]
-            );
+        if ($testStudent) {
+            app(\App\Services\DemoEnrollmentService::class)->syncAll();
         }
     }
 }

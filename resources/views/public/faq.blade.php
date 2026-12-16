@@ -1,14 +1,14 @@
 @extends('layouts.public', ['title' => 'FAQ — '.setting('brand.name'), 'metaDescription' => 'Frequently asked questions about our courses and support.'])
 
 @section('content')
-<section class="border-b border-white/10 bg-gradient-to-b from-[#0a0a0a] to-black py-16">
+<section class="border-b border-white/10 bg-gradient-to-b from-[#0a0a0a] to-black section-pad">
     <div class="container-site text-center">
         <p class="eyebrow">Questions</p>
-        <h1 class="mt-3 text-4xl font-extrabold">Frequently Asked <span class="text-gold-gradient">Questions</span></h1>
+        <h1 class="mt-3 text-[2.5rem] font-bold leading-[1.2] sm:text-[3.25rem]">Frequently Asked <span class="text-gold-gradient">Questions</span></h1>
     </div>
 </section>
 
-<section class="py-16">
+<section class="section-pad">
     <div class="container-site max-w-3xl space-y-2" x-data="{ open: 0 }">
         @foreach($faqs as $i => $faq)
             <div class="overflow-hidden rounded-xl border border-white/10">
@@ -17,14 +17,14 @@
                     <span class="text-[var(--color-gold)] transition-transform" :class="open === {{ $i }} ? 'rotate-45' : ''">+</span>
                 </button>
                 <div x-show="open === {{ $i }}" x-collapse>
-                    <p class="px-5 pb-4 text-sm leading-relaxed text-white/60">{{ $faq->answer }}</p>
+                    <p class="copy-muted px-5 pb-4">{{ $faq->answer }}</p>
                 </div>
             </div>
         @endforeach
     </div>
 
     <div class="container-site mt-12 max-w-3xl text-center">
-        <p class="text-sm text-white/50">Still have questions?</p>
+        <p class="copy-muted">Still have questions?</p>
         <a href="{{ route('contact') }}" class="btn-gold mt-4">Contact us →</a>
     </div>
 </section>

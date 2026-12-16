@@ -32,6 +32,20 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/modules/{module}/lessons/quick', [Admin\LessonController::class, 'quickSave'])->name('lessons.quick');
     Route::post('/lessons/{lesson}/quick', [Admin\LessonController::class, 'quickUpdate'])->name('lessons.quick-update');
 
+    // Course editor JSON API — powers the admin course editor so saving
+    // patches the page in place instead of reloading it.
+    Route::prefix('editor')->name('editor.')->group(function () {
+        Route::get('/courses/{course}', [Admin\CourseEditorController::class, 'show'])->name('courses.show');
+        Route::put('/courses/{course}', [Admin\CourseEditorController::class, 'updateCourse'])->name('courses.update');
+        Route::post('/courses/{course}/modules', [Admin\CourseEditorController::class, 'storeModule'])->name('modules.store');
+        Route::post('/courses/{course}/sync-youtube', [Admin\CourseEditorController::class, 'syncYoutube'])->name('courses.sync-youtube');
+        Route::put('/modules/{module}', [Admin\CourseEditorController::class, 'updateModule'])->name('modules.update');
+        Route::delete('/modules/{module}', [Admin\CourseEditorController::class, 'destroyModule'])->name('modules.destroy');
+        Route::post('/modules/{module}/lessons', [Admin\CourseEditorController::class, 'storeLesson'])->name('lessons.store');
+        Route::put('/lessons/{lesson}', [Admin\CourseEditorController::class, 'updateLesson'])->name('lessons.update');
+        Route::delete('/lessons/{lesson}', [Admin\CourseEditorController::class, 'destroyLesson'])->name('lessons.destroy');
+    });
+
     // VIP members + CSV import
     Route::get('/vip', [Admin\VipController::class, 'index'])->name('vip.index');
     Route::post('/vip', [Admin\VipController::class, 'store'])->name('vip.store');
@@ -57,6 +71,15 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/settings', [Admin\SettingController::class, 'index'])->name('settings.index');
     Route::put('/settings', [Admin\SettingController::class, 'update'])->name('settings.update');
     Route::post('/settings/image', [Admin\SettingController::class, 'uploadImage'])->name('settings.image');
+
+    // System Status — the plain-language health screen and the safe actions
+    // a non-technical site owner can take (maintenance, backup, test email).
+    Route::get('/system', [Admin\SystemStatusController::class, 'index'])->name('system.index');
+    Route::post('/system/maintenance', [Admin\SystemStatusController::class, 'toggleMaintenance'])->name('system.maintenance');
+    Route::post('/system/backup', [Admin\SystemStatusController::class, 'runBackup'])->name('system.backup');
+    Route::post('/system/backup/verify', [Admin\SystemStatusController::class, 'verifyBackup'])->name('system.backup.verify');
+    Route::post('/system/certificates', [Admin\SystemStatusController::class, 'regenerateCertificates'])->name('system.certificates');
+    Route::post('/system/test-email', [Admin\SystemStatusController::class, 'sendTestEmail'])->name('system.test-email');
 
     // RAG document
     Route::get('/rag', [Admin\RagController::class, 'index'])->name('rag.index');
