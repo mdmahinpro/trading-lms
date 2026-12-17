@@ -52,9 +52,55 @@ if (-not (Test-Path $keyPath)) {
 # The server's identity is pinned, so the pipeline refuses to connect to
 # anything that is not this server.
 Write-Host "Reading the server's host key..."
-$knownHosts = (& ssh-keyscan -H -t ed25519,rsa $host_ 2>$null) -join "`n"
+
+# The copy of ssh-keyscan that comes with Windows is often too old to talk
+# to the server, and then it returns no keys at all. The copy that comes
+# with Git for Windows is newer and works, so it is tried first.
+$keyscan = $null
+foreach ($candidate in @(
+    "$env:ProgramFiles\Git\usr\bin\ssh-keyscan.exe",
+    "${env:ProgramFiles(x86)}\Git\usr\bin\ssh-keyscan.exe"
+)) {
+    if (Test-Path $candidate) {
+        $keyscan = $candidate
+        break
+    }
+}
+if (-not $keyscan) {
+    $found = Get-Command ssh-keyscan -ErrorAction SilentlyContinue
+    if ($found) { $keyscan = $found.Source }
+}
+if (-not $keyscan) {
+    Write-Host "ssh-keyscan could not be found." -ForegroundColor Red
+    Write-Host "It comes with Windows and with Git for Windows."
+    exit 1
+}
+
+# ssh-keyscan writes a banner line to the output as it runs. That is normal
+# and expected, so the error handling is relaxed for the call and the
+# banner is dropped, leaving only the real key lines.
+$scanOutput = & {
+    $ErrorActionPreference = "Continue"
+    & $keyscan -H -t ed25519,rsa $host_ 2>&1
+}
+$knownHosts = @(
+    $scanOutput |
+        ForEach-Object { "$_" } |
+        Where-Object { $_ -notmatch '^\s*#' -and $_.Trim() -ne '' } |
+        ForEach-Object { $_.Trim() }
+) -join "`n"
+
 if (-not $knownHosts) {
     Write-Host "Could not read the host key from $host_." -ForegroundColor Red
+    Write-Host ""
+    Write-Host "The copy of ssh-keyscan on this computer may be too old to talk"
+    Write-Host "to the server. It comes with Git for Windows. Please send this"
+    Write-Host "message to your developer."
+    exit 1
+}
+if ($knownHosts -notmatch '\|1\|') {
+    Write-Host "The host key was read but it is not hashed." -ForegroundColor Red
+    Write-Host "Please send this to your developer."
     exit 1
 }
 $knownHostsFile = Join-Path $env:TEMP "tii_known_hosts.txt"
@@ -68,7 +114,14 @@ if ($privateKey -notmatch "BEGIN OPENSSH PRIVATE KEY") {
 }
 
 # --- Sign in -----------------------------------------------------------------
-$authed = (& $gh auth status 2>&1) -join "`n"
+# The GitHub CLI writes to the error stream when it is not signed in, which
+# is the normal case here, so the error handling is relaxed for the call
+# and the error stream is read as ordinary text.
+$authOutput = & {
+    $ErrorActionPreference = "Continue"
+    & $gh auth status 2>&1
+}
+$authed = @($authOutput | ForEach-Object { "$_" }) -join "`n"
 if ($authed -notmatch "Logged in") {
     Write-Host "Signing in to GitHub..." -ForegroundColor Yellow
     Write-Host ""
@@ -77,7 +130,7 @@ if ($authed -notmatch "Logged in") {
     Write-Host "then copy the token it gives you."
     Write-Host ""
     $token = Read-Host "Paste the token here"
-    $token = $token.Trim()
+    $token = "$token".Trim()
     if (-not $token) {
         Write-Host "No token was entered." -ForegroundColor Red
         exit 1
