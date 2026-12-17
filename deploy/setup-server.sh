@@ -69,6 +69,24 @@ fetch() {
     ok "Downloaded ${url}"
 }
 
+# The same download, but a failure does not end the script. It is used for
+# the files that are helpful but not required, so one missing file does not
+# throw away everything the script has already done.
+try_fetch() {
+    local url="$1" dest="$2"
+    echo "    Downloading ${url}"
+    if ! curl --fail --silent --show-error --location \
+              --connect-timeout 15 --max-time 300 \
+              --retry 3 --retry-delay 5 --retry-connrefused \
+              "$url" --output "$dest"; then
+        rm -f "$dest"
+        return 1
+    fi
+    echo
+    ok "Downloaded ${url}"
+    return 0
+}
+
 # Collects the process ids of everything running under a given process,
 # including the process itself. It is used to stop a stalled command and
 # every child it left behind.
@@ -491,6 +509,23 @@ else
 fi
 ok "The deploy key goes into ${DEPLOY_HOME}/.ssh/authorized_keys"
 
+# --- 5b. The deploy script ---------------------------------------------------
+step "Installing the deploy script"
+
+# The deploy script is the one the automated deployment runs on the server.
+# It is downloaded from the repository so the server always has the same
+# copy that the pipeline expects.
+if try_fetch "https://raw.githubusercontent.com/mdmahinpro/trading-lms/main/deploy/deploy.sh" "${SHARED_DIR}/deploy.sh"; then
+    chmod 750 "${SHARED_DIR}/deploy.sh"
+    chown root:root "${SHARED_DIR}/deploy.sh"
+    ok "The deploy script is installed at ${SHARED_DIR}/deploy.sh"
+else
+    warn "The deploy script could not be downloaded."
+    warn "The automated deployment will not work until it is in place."
+    warn "Upload it later with:"
+    warn "  scp deploy/deploy.sh root@THE_SERVER_IP:${SHARED_DIR}/deploy.sh"
+fi
+
 # --- 6. The database --------------------------------------------------------
 step "Creating the database"
 
@@ -510,6 +545,37 @@ GRANT ALL PRIVILEGES ON \`${DB_NAME}\`.* TO '${DB_USER}'@'localhost';
 FLUSH PRIVILEGES;
 SQL
 ok "The database '${DB_NAME}' and the user '${DB_USER}' exist"
+
+# --- 6b. The shared environment file -----------------------------------------
+step "Creating the shared environment file"
+
+# Every release uses this one file. It holds the secrets, so only root and
+# the web server can read it, and it is never overwritten once it exists.
+# Running the setup script twice must not change the secrets of a site that
+# is already live.
+if [ -f "${SHARED_DIR}/.env" ]; then
+    ok "The shared environment file already exists and was left alone"
+else
+    if try_fetch "https://raw.githubusercontent.com/mdmahinpro/trading-lms/main/.env.example" "${SHARED_DIR}/.env"; then
+        # The application key is generated here. It has to be the same on
+        # every release, because it is used to sign cookies and to encrypt
+        # anything the application keeps secret.
+        APP_KEY_VALUE="base64:$(head -c 32 /dev/urandom | base64)"
+        sed -i "s|^APP_KEY=.*|APP_KEY=${APP_KEY_VALUE}|" "${SHARED_DIR}/.env"
+        sed -i "s|^APP_URL=.*|APP_URL=https://${SITE_DOMAIN}|" "${SHARED_DIR}/.env"
+        sed -i "s|^DB_DATABASE=.*|DB_DATABASE=${DB_NAME}|" "${SHARED_DIR}/.env"
+        sed -i "s|^DB_USERNAME=.*|DB_USERNAME=${DB_USER}|" "${SHARED_DIR}/.env"
+        sed -i "s|^DB_PASSWORD=.*|DB_PASSWORD=${DB_PASSWORD}|" "${SHARED_DIR}/.env"
+        chmod 640 "${SHARED_DIR}/.env"
+        chown root:www-data "${SHARED_DIR}/.env"
+        ok "The shared environment file is ready"
+        info "The mail password still has to be added before email works."
+        info "Edit it later with: nano ${SHARED_DIR}/.env"
+    else
+        warn "The environment file could not be downloaded."
+        warn "Upload it later, then set APP_KEY, DB_PASSWORD and MAIL_PASSWORD."
+    fi
+fi
 
 # --- 7. PHP settings --------------------------------------------------------
 step "Tuning PHP for a small server"
