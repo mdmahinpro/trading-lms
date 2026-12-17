@@ -93,6 +93,40 @@ arrives, outgoing email is working. **Check the spam folder** too.
 
 ---
 
+## Shipping an update
+
+The website updates itself when the code is pushed to the `main` branch on
+GitHub. Nothing has to be done on the server.
+
+**What happens when you push:**
+
+1. GitHub runs the test suite. If any test fails, **the update stops there**
+   and the live website is untouched.
+2. GitHub connects to the server and builds the new version in a folder of
+   its own. The live website keeps serving the old version while this
+   happens.
+3. The new version is checked. If the site does not come up healthy, the
+   previous version is put back automatically.
+4. The new version goes live.
+
+**To watch it happen:** GitHub → the repository → **Actions** → **Deploy to
+VPS**. Each run shows which commit went live and whether the site came up
+afterwards.
+
+**To undo an update:** the site keeps the last five versions. Roll back by
+reverting the commit on GitHub and pushing it — the next run redeploys the
+previous state.
+
+**If a run fails:** open it and read the step that failed. The most common
+reason is that the server cannot be reached, which means the deploy key is
+no longer in `/home/tii/.ssh/authorized_keys`.
+
+**First-time setup:** the four deployment secrets are set by running
+`deploy/set-github-secrets.ps1` on the computer that holds the deploy key.
+See `notes/AUTO-DEPLOY-GITHUB.md`.
+
+---
+
 ## Everyday tasks
 
 ### Change a course price or description

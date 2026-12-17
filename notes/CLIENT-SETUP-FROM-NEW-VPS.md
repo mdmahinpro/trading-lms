@@ -344,6 +344,31 @@ The server is now ready but empty. Your developer puts the actual website
 on it, either by uploading a release or through GitHub. They will handle
 this part and confirm when the site is live.
 
+### 4.1 Allow the automatic deployment to connect
+
+This is the last thing you have to do, and it is one command.
+
+The deployment works by letting a special key on your developer's computer
+open a door to your server. Only that key can get in, and it can only run
+one specific command — the one that publishes the website. It cannot look
+around your server, and it cannot change anything else.
+
+SSH in as `root` and run this one line:
+
+```bash
+mkdir -p /home/tii/.ssh && echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIaOzxkGEkxhrz13KtcgD8Hn7Quhp0w7yKZtYEEmDoynn tii-deploy" >> /home/tii/.ssh/authorized_keys && chown -R tii:tii /home/tii/.ssh && chmod 700 /home/tii/.ssh && chmod 600 /home/tii/.ssh/authorized_keys
+```
+
+**Expected:** nothing is printed. That means it worked.
+
+> You can remove this at any time by deleting that one line from
+> `/home/tii/.ssh/authorized_keys`. The website then simply stops
+> updating by itself, and nothing else is affected.
+
+Your developer will tell you when the site is live.
+
+### 4.2 The HTTPS certificate
+
 Once the code is on the server, the HTTPS certificate (the padlock in the
 address bar) is issued with:
 
