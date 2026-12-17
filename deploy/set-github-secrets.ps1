@@ -21,7 +21,23 @@ Write-Host ""
 Write-Host "Setting the deployment secrets for $repo" -ForegroundColor Cyan
 Write-Host ""
 
-if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
+# Find the GitHub CLI. A window opened by double-clicking a file has a
+# shorter PATH than a terminal, so the usual install location is checked as
+# well.
+$gh = (Get-Command gh -ErrorAction SilentlyContinue).Source
+if (-not $gh) {
+    foreach ($candidate in @(
+        "$env:ProgramFiles\GitHub CLI\gh.exe",
+        "${env:ProgramFiles(x86)}\GitHub CLI\gh.exe",
+        "$env:LOCALAPPDATA\Programs\GitHub CLI\gh.exe"
+    )) {
+        if (Test-Path $candidate) {
+            $gh = $candidate
+            break
+        }
+    }
+}
+if (-not $gh) {
     Write-Host "The GitHub CLI (gh) is not installed." -ForegroundColor Red
     Write-Host "Install it from https://cli.github.com and run this again."
     exit 1
@@ -52,17 +68,28 @@ if ($privateKey -notmatch "BEGIN OPENSSH PRIVATE KEY") {
 }
 
 # --- Sign in -----------------------------------------------------------------
-$authed = (& gh auth status 2>&1) -join "`n"
+$authed = (& $gh auth status 2>&1) -join "`n"
 if ($authed -notmatch "Logged in") {
     Write-Host "Signing in to GitHub..." -ForegroundColor Yellow
-    Write-Host "Create a token at https://github.com/settings/tokens with the 'repo' scope."
     Write-Host ""
-    $token = Read-Host "Paste the token"
-    $token | & gh auth login --hostname github.com --with-token
-    if ($LASTEXITCODE -ne 0) {
-        Write-Host "Could not sign in." -ForegroundColor Red
+    Write-Host "Create a token at https://github.com/settings/tokens" -ForegroundColor Cyan
+    Write-Host "Choose 'Generate new token (classic)', tick the 'repo' box, and"
+    Write-Host "then copy the token it gives you."
+    Write-Host ""
+    $token = Read-Host "Paste the token here"
+    $token = $token.Trim()
+    if (-not $token) {
+        Write-Host "No token was entered." -ForegroundColor Red
         exit 1
     }
+    $token | & $gh auth login --hostname github.com --with-token
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "Could not sign in." -ForegroundColor Red
+        Write-Host "The token may have been copied with extra spaces, or it may"
+        Write-Host "not have the 'repo' scope. Try again with a new token."
+        exit 1
+    }
+    Write-Host "Signed in." -ForegroundColor Green
 }
 
 # --- Set the secrets ---------------------------------------------------------
@@ -77,7 +104,7 @@ foreach ($name in $secrets.Keys) {
     $value = $secrets[$name]
     # The value is passed on the standard input, so it never appears in the
     # shell history or in the list of running processes.
-    $value | & gh secret set $name --repo $repo
+    $value | & $gh secret set $name --repo $repo
     if ($LASTEXITCODE -ne 0) {
         Write-Host "Could not set $name." -ForegroundColor Red
         exit 1

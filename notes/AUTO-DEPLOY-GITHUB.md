@@ -219,8 +219,43 @@ sudoers entry is wrong.
 
 ### Step 6 — Add the four GitHub secrets
 
-On GitHub: **repository → Settings → Secrets and variables → Actions → New
-repository secret**. Add these four.
+**The easy way.** Run the script that does all of it:
+
+```powershell
+cd d:\Trading-LMS
+deploy\set-github-secrets.cmd
+```
+
+Double-clicking `deploy\set-github-secrets.cmd` works too. Use the `.cmd`
+file rather than the `.ps1` file beside it — many Windows machines have no
+file association for `.ps1`, so opening the `.ps1` file falls through to
+Notepad instead of running it.
+
+The script:
+
+1. finds the GitHub CLI, wherever it is installed;
+2. reads the deploy key from `~/.ssh/tii_deploy`;
+3. reads the server's host key with `ssh-keyscan`, so the server's identity
+   is pinned;
+4. signs in to GitHub if you are not signed in already — it asks for a
+   personal access token with the `repo` scope;
+5. sets the four secrets.
+
+To make the token: **Settings → Developer settings → Personal access
+tokens → Tokens (classic) → Generate new token**, tick **`repo`**, and copy
+it. The token is used once and is never stored by the script.
+
+It prints the four secrets as it sets them:
+
+```
+  set VPS_USER
+  set VPS_HOST
+  set VPS_KNOWN_HOSTS
+  set VPS_SSH_KEY
+```
+
+**The manual way**, if you prefer. On GitHub: **repository → Settings →
+Secrets and variables → Actions → New repository secret**. Add these four.
 
 | Secret | Value | Where to get it |
 |---|---|---|
@@ -253,6 +288,11 @@ ssh-keyscan -H THE_VPS_IP | Out-String -Width 200
 Copy the whole output, including the `|1|...` base64 lines.
 
 > These four are the only secrets the workflow reads.
+>
+> Check that all four are set with:
+> ```powershell
+> gh secret list --repo mdmahinpro/trading-lms
+> ```
 
 ### Step 7 — Watch the first automated deploy
 
