@@ -50,3 +50,7 @@ yarn-error.log
 /storage/app/backups/
 /storage/backup-keys/
 *.backup-key
+
+# A stray "NUL" file, created when an SSH command redirects to a device
+# name that Windows treats as a reserved name.
+/NUL
