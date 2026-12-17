@@ -25,10 +25,15 @@ want to understand what is happening.
 | 1 | Log in to the server for the first time | You | 2 min |
 | 2 | Run the setup script that installs everything | You | 10 min |
 | 3 | Point the domain at the server | You | 5 min + waiting |
-| 4 | Put the website on the server | Your developer | 10 min |
+| 4 | Add one SSH key so updates can arrive by themselves | You | 1 min |
+| 5 | Give your email provider's details to your developer | You | 5 min |
+| 6 | Your developer puts the website on the server | Your developer | 10 min |
 
-After step 4, updating the website is automatic: your developer pushes code
+After step 6, updating the website is automatic: your developer pushes code
 to GitHub and the server updates itself.
+
+> **If you have already run the setup script**, you have finished steps 1, 2
+> and 3. Steps 4 and 5 are the ones left. Step 6 is your developer's part.
 
 ---
 
@@ -404,6 +409,27 @@ instructs — usually two TXT records and two CNAME records.
 
 Your developer will put these into the server's settings. You never need to
 see the password yourself.
+
+---
+
+## Step 5b — The mail password on the server
+
+The website sends email through your mail provider. The password for that
+is stored in one file on the server.
+
+Your developer will fill this in for you. If you are doing it yourself,
+SSH in as `root` and run:
+
+```bash
+nano /var/www/shared/.env
+```
+
+Find the line that starts with `MAIL_PASSWORD=` and put your mail
+provider's password after the `=` and nothing else. Then save the file and
+press `Ctrl` and `X` to leave, and `Y` to confirm.
+
+To check it worked, your developer can send a test email from the admin
+area.
 
 ---
 
