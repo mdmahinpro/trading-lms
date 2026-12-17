@@ -261,6 +261,25 @@ The newest version does not lose your connection to the helper commands, so
 the step will work. Nothing was installed wrongly, so it is safe to run
 again.
 
+### 2.10 If it says "Nginx did not accept the configuration"
+
+This was a known fault. The script asked Nginx to serve the website from a
+folder that had not been made yet, so Nginx refused the configuration.
+
+It is fixed in the current version, which makes the folder first and shows
+you what Nginx actually said when something goes wrong.
+
+Stop the script with `Ctrl` and `C`, download the newest copy, and run it
+again:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/mdmahinpro/trading-lms/main/deploy/setup-server.sh -o /root/setup-server.sh
+bash /root/setup-server.sh
+```
+
+If Nginx still says no, the message includes the reason. Please send that
+to your developer.
+
 ---
 
 ## Step 3 — Point the domain at the server

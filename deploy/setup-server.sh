@@ -390,6 +390,12 @@ gpg --dearmor --yes --output /usr/share/keyrings/nodesource.gpg /tmp/nodesource.
     || die "Could not import the NodeSource signing key."
 chmod 644 /usr/share/keyrings/nodesource.gpg
 
+# Any NodeSource source file left behind by an earlier run is removed first.
+# If two files describe the same repository, apt reads it twice and fills
+# the screen with warnings about it being "configured multiple times".
+rm -f /etc/apt/sources.list.d/nodesource.sources
+rm -f /etc/apt/sources.list.d/nodesource.list
+
 cat > /etc/apt/sources.list.d/nodesource.list <<EOF
 deb [signed-by=/usr/share/keyrings/nodesource.gpg] https://deb.nodesource.com/node_${NODE_MAJOR}.x nodistro main
 EOF
@@ -448,6 +454,7 @@ ok "Node.js $(node --version) installed"
 # --- 4. The folders ---------------------------------------------------------
 step "Creating the folders"
 mkdir -p "$APP_DIR" "$RELEASES_DIR" "$SHARED_DIR" "$BACKUP_DIR" \
+         "$APP_DIR/public" \
          "$SHARED_DIR/storage/app/public" \
          "$SHARED_DIR/storage/framework/cache" \
          "$SHARED_DIR/storage/framework/sessions" \
@@ -527,7 +534,23 @@ ok "PHP is tuned and the PHP-FPM service restarted"
 
 # --- 8. Nginx ---------------------------------------------------------------
 step "Setting up Nginx"
-cat > /etc/nginx/sites-available/trustincomeidea <<'NGINX'
+
+# Nginx checks the paths in its configuration while it tests it, and it
+# refuses to start if one of them is missing. The folder the website is
+# served from is checked here, so the folder is made first and the script
+# does not fail later with a message about a file it cannot find.
+mkdir -p "$APP_DIR/public"
+
+# The PHP helper file that comes with the nginx package. It is not present
+# on every version of Ubuntu, so the PHP settings are written into the site
+# configuration instead of relying on it being there.
+if [ -f /etc/nginx/snippets/fastcgi-php.conf ]; then
+    PHP_FASTCGI_INCLUDE="include snippets/fastcgi-php.conf;"
+else
+    PHP_FASTCGI_INCLUDE="fastcgi_split_path_info ^(.+\.php)(/.+)$;"
+fi
+
+cat > /etc/nginx/sites-available/trustincomeidea <<NGINX
 server {
     listen 80;
     listen [::]:80;
@@ -543,23 +566,24 @@ server {
     client_max_body_size 32M;
 
     # The built assets and the uploaded images never change under the same name.
-    location ~* \.(?:css|js|jpg|jpeg|png|gif|svg|webp|avif|ico|woff2?)$ {
+    location ~* \\.(?:css|js|jpg|jpeg|png|gif|svg|webp|avif|ico|woff2?)\$ {
         expires 30d;
         add_header Cache-Control "public, immutable";
         access_log off;
     }
 
     location / {
-        try_files $uri $uri/ /index.php?$query_string;
+        try_files \$uri \$uri/ /index.php?\$query_string;
     }
 
-    location ~ \.php$ {
-        include snippets/fastcgi-php.conf;
+    location ~ \\.php\$ {
+        ${PHP_FASTCGI_INCLUDE}
+        fastcgi_param SCRIPT_FILENAME \$document_root\$fastcgi_script_name;
         fastcgi_pass unix:/run/php/php${PHP_VERSION}-fpm.sock;
         fastcgi_read_timeout 120;
     }
 
-    location ~ /\.(?!well-known).* {
+    location ~ /\\.(?!well-known).* {
         deny all;
     }
 }
@@ -567,11 +591,24 @@ NGINX
 
 ln -sf /etc/nginx/sites-available/trustincomeidea /etc/nginx/sites-enabled/trustincomeidea
 rm -f /etc/nginx/sites-enabled/default
-if nginx -t >/dev/null 2>&1; then
+
+if nginx -t > /tmp/tii-nginx-test.log 2>&1; then
     systemctl reload nginx
     ok "Nginx is configured for ${SITE_DOMAIN}"
 else
-    die "Nginx did not accept the configuration. Run 'nginx -t' to see why."
+    echo
+    echo "${RED:-}${BOLD:-}FAILED:${RESET:-} Nginx did not accept the configuration."
+    echo
+    echo "What Nginx said:"
+    echo "----------------------------------------"
+    cat /tmp/tii-nginx-test.log 2>/dev/null || echo "(nothing was reported)"
+    echo "----------------------------------------"
+    echo
+    echo "The website files have not been uploaded yet, so a missing file"
+    echo "under the site folder is expected at this point. Please send this"
+    echo "output to your developer."
+    echo
+    exit 1
 fi
 
 # --- 9. Supervisor ----------------------------------------------------------
