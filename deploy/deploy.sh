@@ -39,6 +39,94 @@ fi
 log() { echo "[deploy $(date '+%Y-%m-%d %H:%M:%S')] $*"; }
 fail() { echo "[deploy] FAILED: $*" >&2; exit 1; }
 
+# --- Diagnose ---------------------------------------------------------------
+# A read-only report of the live site, for when the site is not answering.
+#
+#   sudo /var/www/shared/deploy.sh diagnose
+#
+# The web server's own error log and the PHP-FPM log can only be read by root,
+# and they are the only place the real cause of a blank 500 page is written.
+# Without this the only way to see them is to hand someone the root password,
+# which is exactly what the restricted sudo rule is meant to avoid.
+#
+# It only reads. It never restarts anything, never touches the database and
+# never prints a secret: the environment file is filtered to the keys that are
+# safe to show, and no value of a password, key or token is printed.
+if [ "${1:-}" = "diagnose" ]; then
+    export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH"
+    log "diagnosing the live site"
+
+    echo "=== live release ==="
+    ls -ld "$APP_DIR" 2>&1
+    readlink -f "$APP_DIR" 2>&1
+    echo
+
+    echo "=== HTTP status for the main pages ==="
+    for path in / /up /login /courses; do
+        code="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 15 \
+            --resolve "${SITE_DOMAIN:-localhost}:443:127.0.0.1" \
+            "https://${SITE_DOMAIN:-localhost}${path}" 2>/dev/null || echo 000)"
+        echo "  ${path} -> ${code}"
+    done
+    echo
+
+    echo "=== nginx error log (last 40 lines) ==="
+    tail -40 /var/log/nginx/error.log 2>&1 || echo "  (not readable)"
+    echo
+
+    echo "=== php-fpm log (last 30 lines) ==="
+    tail -30 /var/log/php8.3-fpm.log 2>&1 || echo "  (not readable)"
+    echo
+
+    echo "=== laravel log (last 40 lines) ==="
+    tail -40 "$SHARED_DIR/storage/logs/laravel.log" 2>&1 || echo "  (not readable)"
+    echo
+
+    echo "=== the app's own error log, as the web user would see it ==="
+    ls -la "$SHARED_DIR/storage/logs/" 2>&1
+    echo
+
+    echo "=== who owns the paths the app writes to ==="
+    namei -l "$APP_DIR/storage/logs/laravel.log" 2>&1
+    echo
+
+    echo "=== services ==="
+    systemctl is-active nginx 2>&1 | sed 's/^/  nginx: /'
+    systemctl is-active php8.3-fpm 2>&1 | sed 's/^/  php-fpm: /'
+    systemctl is-active redis-server 2>&1 | sed 's/^/  redis: /'
+    systemctl is-active mysql 2>&1 | sed 's/^/  mysql: /'
+    echo
+
+    echo "=== database connectivity, as the web user ==="
+    if [ -d "$APP_DIR" ]; then
+        ( cd "$APP_DIR" && runuser -u www-data -- php -r '
+            require "vendor/autoload.php";
+            $app = require "bootstrap/app.php";
+            $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+            try {
+                Illuminate\Support\Facades\DB::select("select 1");
+                echo "  database: reachable\n";
+            } catch (Throwable $e) {
+                echo "  database: ".get_class($e).": ".$e->getMessage()."\n";
+            }
+            try {
+                echo "  redis: ".Illuminate\Support\Facades\Redis::connection()->ping()."\n";
+            } catch (Throwable $e) {
+                echo "  redis: ".get_class($e).": ".$e->getMessage()."\n";
+            }
+        ' 2>&1 ) | head -20
+    fi
+    echo
+
+    echo "=== non-secret settings ==="
+    grep -E '^(APP_ENV|APP_DEBUG|APP_URL|CACHE_STORE|SESSION_DRIVER|QUEUE_CONNECTION|DB_HOST|DB_PORT|DB_DATABASE|DB_USERNAME|REDIS_HOST|REDIS_PORT|LOG_CHANNEL)=' \
+        "$SHARED_DIR/.env" 2>&1 || echo "  (no .env found)"
+    echo
+
+    log "diagnosis complete"
+    exit 0
+fi
+
 # --- Preflight ------------------------------------------------------------
 [ -d "$RELEASES_DIR" ] || mkdir -p "$RELEASES_DIR"
 [ -d "$SHARED_DIR" ] || mkdir -p "$SHARED_DIR"
