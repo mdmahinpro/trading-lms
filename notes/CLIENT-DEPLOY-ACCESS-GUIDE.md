@@ -21,8 +21,9 @@ There are three things to do, all on the server:
 |---|------|---------|
 | 1 | Create the `tii` user and let the deploy key in | Section 2 |
 | 2 | Let that user run the deploy script without a password | Section 3 |
-| 3 | Put your mail provider's password into the settings file | Section 4 |
-| 4 | Issue the HTTPS certificate (after the site is live) | Section 5 |
+| 3 | Check the database login works | Section 4 |
+| 3 | Put your mail provider's password into the settings file | Section 5 |
+| 4 | Issue the HTTPS certificate (after the site is live) | Section 6 |
 
 Then your developer does the rest.
 
@@ -196,7 +197,51 @@ You should see the deploy script listed as something `tii` may run.
 
 ---
 
-## Section 4 — The mail password on the server
+## Section 4 — The database login
+
+The website keeps everything in MySQL. MySQL matches a user account by the
+address it connects from, so the account has to be allowed from both `localhost`
+and `127.0.0.1` — the settings file uses `127.0.0.1`.
+
+If your developer tells you the site cannot reach its database, run this. It
+reads the password from the settings file, so you never have to type it, and
+it never prints it.
+
+```bash
+PW=$(grep -E '^DB_PASSWORD=' /var/www/shared/.env | head -1 | cut -d= -f2-)
+DBU=$(grep -E '^DB_USERNAME=' /var/www/shared/.env | head -1 | cut -d= -f2-)
+DBN=$(grep -E '^DB_DATABASE=' /var/www/shared/.env | head -1 | cut -d= -f2-)
+
+mysql <<SQL
+CREATE DATABASE IF NOT EXISTS \`${DBN}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER IF NOT EXISTS '${DBU}'@'localhost' IDENTIFIED BY '${PW}';
+GRANT ALL PRIVILEGES ON \`${DBN}\`.* TO '${DBU}'@'localhost';
+CREATE USER IF NOT EXISTS '${DBU}'@'127.0.0.1' IDENTIFIED BY '${PW}';
+GRANT ALL PRIVILEGES ON \`${DBN}\`.* TO '${DBU}'@'127.0.0.1';
+FLUSH PRIVILEGES;
+SQL
+```
+
+**Expected:** nothing is printed.
+
+Then check it worked:
+
+```bash
+mysql -u "$DBU" -p"$PW" -h 127.0.0.1 "$DBN" -e 'SELECT 1;' 2>&1
+```
+
+You should see a column heading and the number `1`.
+
+```bash
+unset PW
+```
+
+That clears the password from the shell's memory so it is not left lying
+around.
+
+---
+
+## Section 5 — The mail password on the server
 
 The website sends email: password resets, receipts, and a note when someone
 enrols. For that it needs your mail provider's password, which lives in one
@@ -245,7 +290,7 @@ It should show `-rw-r-----` and be owned by `root` and `www-data`.
 
 ---
 
-## Section 5 — The HTTPS certificate
+## Section 6 — The HTTPS certificate
 
 Do this **after** your developer has put the website on the server and told
 you the site is live. A certificate can only be issued once something is
@@ -318,6 +363,7 @@ userdel -r tii
 | `ls -l` shows `-rw-r--r--` | The key file is too open | Redo section 2.1 (the `chmod` lines) |
 | Your developer gets `Permission denied (publickey,password)` | The key is not installed, or the permissions are wrong | Redo section 2.1 and 2.2 |
 | `certbot` says the domain is not resolving | The domain does not point at the server yet | Wait for the DNS to spread, then try again |
+| "Access denied for user ... @'localhost'" | The database account is not allowed to connect from `127.0.0.1` | Run section 4 |
 
 ### If you are locked out of the server
 
@@ -367,6 +413,13 @@ sudo -u tii sudo -n -l /var/www/shared/deploy.sh
 
 # Is the mail password set?
 grep '^MAIL_PASSWORD=' /var/www/shared/.env | sed 's/=.*/=<set>/'
+
+# Does the database answer?
+PW=$(grep -E '^DB_PASSWORD=' /var/www/shared/.env | head -1 | cut -d= -f2-)
+DBU=$(grep -E '^DB_USERNAME=' /var/www/shared/.env | head -1 | cut -d= -f2-)
+DBN=$(grep -E '^DB_DATABASE=' /var/www/shared/.env | head -1 | cut -d= -f2-)
+mysql -u "$DBU" -p"$PW" -h 127.0.0.1 "$DBN" -e 'SELECT 1;' && echo "database answers"
+unset PW
 
 # Is the settings file safely locked down?
 ls -l /var/www/shared/.env
