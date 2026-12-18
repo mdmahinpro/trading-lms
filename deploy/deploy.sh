@@ -197,10 +197,26 @@ log "activating release $RELEASE"
 PREVIOUS_RELEASE="$(readlink -f "$APP_DIR" 2>/dev/null || true)"
 # `ln -sfn` onto a symlink that already points at a directory creates the link
 # *inside* it, so the existing link is removed first.
+#
+# The setup script creates the application folder as a real directory holding
+# an empty public folder, so that Nginx has somewhere to serve from before the
+# first deployment. On a server that has never been deployed, that placeholder
+# is still there and has to give way to the symlink. It is only removed when
+# it is empty, so nothing that was deployed by accident is ever thrown away.
 if [ -L "$APP_DIR" ]; then
     rm "$APP_DIR"
-elif [ -d "$APP_DIR" ] && [ -z "$(ls -A "$APP_DIR" 2>/dev/null)" ]; then
-    rmdir "$APP_DIR"
+elif [ -d "$APP_DIR" ]; then
+    # The placeholder counts as empty when the only thing inside it is an
+    # empty public folder.
+    APP_DIR_CONTENTS="$(ls -A "$APP_DIR" 2>/dev/null | grep -v '^public$' || true)"
+    if [ -z "$APP_DIR_CONTENTS" ]; then
+        if [ -d "$APP_DIR/public" ] && [ -z "$(ls -A "$APP_DIR/public" 2>/dev/null)" ]; then
+            rmdir "$APP_DIR/public" 2>/dev/null || true
+        fi
+        rmdir "$APP_DIR" 2>/dev/null || true
+    else
+        fail "$APP_DIR is a real folder with files in it, not a link to a release. Move it aside by hand and run the deploy again."
+    fi
 fi
 
 ln -s "$TARGET" "$APP_DIR.new"
