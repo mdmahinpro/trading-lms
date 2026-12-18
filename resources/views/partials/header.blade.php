@@ -35,7 +35,7 @@
                 </span>
             @endif
             <span class="flex flex-col leading-none">
-                <span class="text-[15px] font-extrabold leading-tight tracking-tight text-white">{{ setting('brand.name', 'Trust Income Idea') }}</span>
+                <span class="text-[15px] font-extrabold leading-tight tracking-tight text-white">{{ setting('brand.logo_text') ?: setting('brand.name', 'Trust Income Idea') }}</span>
                 <span class="mt-1 text-[9px] font-semibold uppercase tracking-[0.18em] text-[var(--color-gold)]">{{ setting('brand.tagline', 'Professional Forex & Income Education') }}</span>
             </span>
         </a>
