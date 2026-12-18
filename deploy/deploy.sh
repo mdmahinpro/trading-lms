@@ -149,6 +149,72 @@ if [ "${1:-}" = "reload" ]; then
     exit 0
 fi
 
+# --- Nginx compression ------------------------------------------------------
+# Turn on the compression of the stylesheet, the script bundle and the other
+# text files.
+#
+#   sudo /var/www/shared/deploy.sh nginx
+#
+# The stock nginx configuration leaves gzip_types commented out, so only the
+# HTML is compressed and the stylesheet and the script bundle are sent
+# uncompressed. That is well over two hundred kilobytes of every page that
+# the browser did not need to receive.
+#
+# The settings go into a file of their own that is included from nginx.conf,
+# so the main configuration is left alone. The configuration is checked
+# before nginx is reloaded, and the reload is skipped if the check fails.
+if [ "${1:-}" = "nginx" ]; then
+    export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH"
+    log "turning on the compression of the text files"
+
+    cat > /etc/nginx/conf.d/tii-compression.conf <<'NGINX'
+gzip on;
+gzip_vary on;
+gzip_proxied any;
+gzip_comp_level 6;
+gzip_min_length 256;
+gzip_http_version 1.1;
+gzip_types
+    text/plain
+    text/css
+    text/xml
+    text/javascript
+    application/javascript
+    application/json
+    application/xml
+    application/xml+rss
+    application/rss+xml
+    application/font-woff
+    font/ttf
+    font/otf
+    font/woff
+    font/woff2
+    image/svg+xml;
+NGINX
+
+    # The include goes inside the http block, just before the line that
+    # brings in the site configurations. It is only added once.
+    if ! grep -q 'tii-compression.conf' /etc/nginx/nginx.conf; then
+        sed -i '\|include /etc/nginx/sites-enabled/\*;|i\    include /etc/nginx/conf.d/tii-compression.conf;' /etc/nginx/nginx.conf
+        log "the include was added to nginx.conf"
+    fi
+
+    # The configuration is checked before it is used, so a mistake here
+    # cannot take the site down.
+    log "checking the nginx configuration"
+    if ! nginx -t 2>&1 | tee /tmp/tii-nginx-test.log | grep -q "syntax is ok"; then
+        log "the nginx configuration is not valid — not reloading"
+        cat /tmp/tii-nginx-test.log >&2
+        fail "the nginx configuration did not pass the check"
+    fi
+
+    log "reloading nginx"
+    systemctl reload nginx || fail "nginx could not be reloaded"
+
+    log "the compression is on"
+    exit 0
+fi
+
 # --- Preflight ------------------------------------------------------------
 [ -d "$RELEASES_DIR" ] || mkdir -p "$RELEASES_DIR"
 [ -d "$SHARED_DIR" ] || mkdir -p "$SHARED_DIR"

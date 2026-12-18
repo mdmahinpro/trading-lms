@@ -672,6 +672,54 @@ NGINX
 ln -sf /etc/nginx/sites-available/trustincomeidea /etc/nginx/sites-enabled/trustincomeidea
 rm -f /etc/nginx/sites-enabled/default
 
+# --- Compression ------------------------------------------------------------
+# The stock nginx configuration leaves gzip_types commented out, so only the
+# HTML is compressed. The stylesheet and the script bundle are then sent
+# uncompressed, which is a hundred kilobytes more than it needs to be on
+# every page.
+#
+# The settings go into a separate file that is included from nginx.conf, so
+# the main configuration is not rewritten and an upgrade that replaces it
+# does not undo this.
+cat > /etc/nginx/conf.d/tii-compression.conf <<NGINX
+gzip on;
+gzip_vary on;
+gzip_proxied any;
+gzip_comp_level 6;
+gzip_min_length 256;
+gzip_http_version 1.1;
+gzip_types
+    text/plain
+    text/css
+    text/xml
+    text/javascript
+    application/javascript
+    application/json
+    application/xml
+    application/xml+rss
+    application/rss+xml
+    application/font-woff
+    application/vnd.ms-fontobject
+    font/ttf
+    font/otf
+    font/woff
+    font/woff2
+    image/svg+xml;
+NGINX
+
+# The stock file turns gzip on but leaves the list of types empty, so the
+# snippet above has to be included for the settings to take effect. The
+# include is only added when it is not already there.
+if ! grep -q 'tii-compression.conf' /etc/nginx/nginx.conf; then
+    # The include goes inside the http block, just before the line that
+    # brings in the site configurations.
+    sed -i '\|include /etc/nginx/sites-enabled/\*;|i\    include /etc/nginx/conf.d/tii-compression.conf;' /etc/nginx/nginx.conf
+fi
+
+# The fonts are served by this site, so there is no third party to connect
+# to. A connection to the font service that is never used only slows the
+# first page down.
+
 if nginx -t > /tmp/tii-nginx-test.log 2>&1; then
     systemctl reload nginx
     ok "Nginx is configured for ${SITE_DOMAIN}"

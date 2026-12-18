@@ -16,7 +16,7 @@
     <link rel="icon" href="/images/brand/favicon.png" type="image/png">
     <link rel="apple-touch-icon" href="/images/brand/logo-mark.jpg">
 
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preload" as="style" href="/poppins.css">
     <link rel="stylesheet" href="/poppins.css">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
