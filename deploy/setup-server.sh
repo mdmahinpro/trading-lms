@@ -708,13 +708,12 @@ gzip_types
     image/svg+xml;
 NGINX
 
-# The stock file turns gzip on but leaves the list of types empty, so the
-# snippet above has to be included for the settings to take effect. The
-# include is only added when it is not already there.
-if ! grep -q 'tii-compression.conf' /etc/nginx/nginx.conf; then
-    # The include goes inside the http block, just before the line that
-    # brings in the site configurations.
-    sed -i '\|include /etc/nginx/sites-enabled/\*;|i\    include /etc/nginx/conf.d/tii-compression.conf;' /etc/nginx/nginx.conf
+# The stock configuration already includes /etc/nginx/conf.d/*.conf, so the
+# file above is picked up on its own. Adding an include for it as well would
+# load it twice, and every directive in it would then be a duplicate and
+# nginx would refuse to start.
+if ! grep -q 'include /etc/nginx/conf.d/\*.conf;' /etc/nginx/nginx.conf; then
+    sed -i '\|include /etc/nginx/sites-enabled/\*;|i\    include /etc/nginx/conf.d/*.conf;' /etc/nginx/nginx.conf
 fi
 
 # The fonts are served by this site, so there is no third party to connect

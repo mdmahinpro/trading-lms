@@ -194,11 +194,20 @@ gzip_types
     image/svg+xml;
 NGINX
 
-    # The include goes inside the http block, just before the line that
-    # brings in the site configurations. It is only added once.
-    if ! grep -q 'tii-compression.conf' /etc/nginx/nginx.conf; then
-        sed -i '\|include /etc/nginx/sites-enabled/\*;|i\    include /etc/nginx/conf.d/tii-compression.conf;' /etc/nginx/nginx.conf
-        log "the include was added to nginx.conf"
+    # The stock configuration already includes /etc/nginx/conf.d/*.conf, so
+    # the file above is picked up on its own. Adding an include for it as
+    # well would load it twice, and every directive in it would then be a
+    # duplicate and nginx would refuse to start.
+    #
+    # An include that an earlier version of this script added is removed.
+    if grep -q 'include /etc/nginx/conf.d/tii-compression.conf;' /etc/nginx/nginx.conf; then
+        log "removing the include that was added before"
+        sed -i '\|include /etc/nginx/conf.d/tii-compression.conf;|d' /etc/nginx/nginx.conf
+    fi
+
+    if ! grep -q 'include /etc/nginx/conf.d/\*.conf;' /etc/nginx/nginx.conf; then
+        log "the stock include for conf.d is missing — adding it"
+        sed -i '\|include /etc/nginx/sites-enabled/\*;|i\    include /etc/nginx/conf.d/*.conf;' /etc/nginx/nginx.conf
     fi
 
     # The configuration is checked before it is used, so a mistake here
