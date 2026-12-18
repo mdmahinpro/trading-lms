@@ -127,6 +127,28 @@ if [ "${1:-}" = "diagnose" ]; then
     exit 0
 fi
 
+# --- Reload -----------------------------------------------------------------
+# Make the web server pick up the release that is linked in right now.
+#
+#   sudo /var/www/shared/deploy.sh reload
+#
+# The FPM pool holds the paths of the files it has loaded, and opcache
+# does not re-check them on this server. After a release is replaced the
+# workers keep serving the old one, which is harmless until that old
+# release is pruned — and then every request dies on a missing file and
+# the site answers with a blank 500. Reloading drops the cached paths.
+#
+# It only reloads the web server. It never switches releases, never
+# migrates and never touches the database.
+if [ "${1:-}" = "reload" ]; then
+    export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH"
+    log "reloading php-fpm"
+    systemctl reload php8.3-fpm 2>/dev/null || systemctl restart php8.3-fpm 2>/dev/null \
+        || fail "could not reload php-fpm"
+    log "php-fpm reloaded"
+    exit 0
+fi
+
 # --- Preflight ------------------------------------------------------------
 [ -d "$RELEASES_DIR" ] || mkdir -p "$RELEASES_DIR"
 [ -d "$SHARED_DIR" ] || mkdir -p "$SHARED_DIR"
@@ -332,6 +354,24 @@ fi
 ln -s "$TARGET" "$APP_DIR.new"
 mv -Tf "$APP_DIR.new" "$APP_DIR"
 
+# Reload PHP-FPM so the web server starts serving the new release.
+#
+# The FPM pool keeps the paths of the files it has already loaded, and
+# opcache.validate_timestamps is off on this server, so it does not notice
+# on its own that the release it is serving has been replaced. It keeps
+# serving the old release until it is reloaded — and once the prune step
+# deletes that old release, every request dies on a missing file and the
+# site answers with a blank 500 even though the new release is perfect.
+# Reloading the pool drops the cached paths and makes the workers pick the
+# new release up on the next request.
+log "reloading php-fpm so it serves the new release"
+if command -v systemctl >/dev/null; then
+    systemctl reload php8.3-fpm 2>/dev/null || systemctl restart php8.3-fpm 2>/dev/null \
+        || log "WARNING: could not reload php-fpm (continuing)"
+else
+    log "WARNING: systemctl is not available, skipping the php-fpm reload"
+fi
+
 as_web_user php artisan config:clear  || fail "config:clear failed"
 as_web_user php artisan cache:clear  || fail "cache:clear failed"
 as_web_user php artisan route:clear  || fail "route:clear failed"
@@ -379,6 +419,9 @@ if command -v curl >/dev/null; then
             cd "$PREVIOUS_RELEASE"
             as_web_user php artisan optimize:clear >/dev/null 2>&1 || true
             supervisorctl restart tii-queue tii-scheduler >/dev/null 2>&1 || true
+            # The web server has to follow the link back as well, for the
+            # same reason the activation reloads it.
+            systemctl reload php8.3-fpm 2>/dev/null || systemctl restart php8.3-fpm 2>/dev/null || true
         else
             log "no previous release to roll back to"
         fi
@@ -393,6 +436,13 @@ fi
 log "pruning old releases, keeping the newest $KEEP_RELEASES"
 ls -1dt "$RELEASES_DIR"/*/ 2>/dev/null | tail -n "+$((KEEP_RELEASES + 1))" | while read -r old; do
     [ "$old" = "$TARGET/" ] && continue
+    # The release the rollback would restore has to survive the prune, or
+    # a failed health check would roll the site back to a directory that
+    # no longer exists.
+    if [ -n "${PREVIOUS_RELEASE:-}" ] && [ "$old" = "$PREVIOUS_RELEASE/" ]; then
+        log "keeping $old, it is the rollback target"
+        continue
+    fi
     log "removing $old"
     rm -rf "$old"
 done
