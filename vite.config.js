@@ -9,6 +9,8 @@ export default defineConfig({
                 'resources/css/app.css',
                 'resources/css/admin.css',
                 'resources/js/app.js',
+                'resources/js/reveal.js',
+                'resources/js/public-navigation.js',
                 'resources/js/admin.js',
                 'resources/js/admin-shell.js',
                 'resources/js/course-editor.js',

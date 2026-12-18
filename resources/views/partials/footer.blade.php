@@ -14,7 +14,20 @@
             <div class="md:col-span-2">
                 <a href="{{ route('home') }}" class="inline-flex items-center gap-3">
                     @if($logo = setting('brand.logo'))
-                        <img src="{{ $logo }}" alt="" aria-hidden="true" class="h-10 w-10 shrink-0 rounded-[10px] object-cover ring-1 ring-white/10">
+                        @if(str_ends_with($logo, '.jpg') || str_ends_with($logo, '.jpeg') || str_ends_with($logo, '.png'))
+                            @include('partials.picture', [
+                                'src' => $logo,
+                                'webp' => preg_replace('/\.(jpe?g|png)$/i', '-192.webp', $logo),
+                                'alt' => '',
+                                'sizes' => '40px',
+                                'class' => 'h-10 w-10 shrink-0 rounded-[10px] object-cover ring-1 ring-white/10',
+                                'loading' => 'lazy',
+                                'attributes' => ['aria-hidden' => 'true'],
+                            ])
+                        @else
+                            <img src="{{ $logo }}" alt="" aria-hidden="true" width="40" height="40" loading="lazy"
+                                 class="h-10 w-10 shrink-0 rounded-[10px] object-cover ring-1 ring-white/10">
+                        @endif
                     @endif
                     <span class="flex flex-col leading-none">
                         <span class="text-[15px] font-extrabold text-white">{{ setting('brand.name', 'Trust Income Idea') }}</span>

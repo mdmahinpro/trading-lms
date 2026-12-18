@@ -1,6 +1,8 @@
 import './bootstrap';
 import Alpine from 'alpinejs';
 import collapse from '@alpinejs/collapse';
+import { initReveal } from './reveal';
+import { initPublicNavigation } from './public-navigation';
 
 Alpine.plugin(collapse);
 
@@ -104,19 +106,12 @@ Alpine.data('vipChecker', () => ({
     },
 }));
 
-/* Scroll reveal: any .reveal element fades up when it enters the viewport */
 document.addEventListener('DOMContentLoaded', () => {
-    const els = document.querySelectorAll('.reveal');
-    if (!els.length) return;
-    const obs = new IntersectionObserver((entries) => {
-        entries.forEach((entry) => {
-            if (entry.isIntersecting) {
-                entry.target.classList.add('is-visible');
-                obs.unobserve(entry.target);
-            }
-        });
-    }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
-    els.forEach((el) => obs.observe(el));
+    initReveal();
 });
 
 Alpine.start();
+
+/* Client-side navigation for the public pages, so moving between them
+   does not reload the whole document. */
+initPublicNavigation();

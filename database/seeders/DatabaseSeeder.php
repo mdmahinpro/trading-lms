@@ -87,7 +87,10 @@ class DatabaseSeeder extends Seeder
             // Brand
             'brand.name' => ['Trust Income Idea', 'string', 'brand'],
             'brand.tagline' => ['Professional Forex & Income Education', 'string', 'brand'],
-            'brand.logo' => ['/images/brand/logo-mark.jpg', 'image', 'brand'],
+            // The SVG is used rather than the JPEG: the logo is drawn at 48
+            // pixels in the header, and the JPEG of the same mark weighs 80 KB
+            // against 1.3 KB for the SVG.
+            'brand.logo' => ['/images/brand/logo-mark.svg', 'image', 'brand'],
             'brand.logo_text' => ['Trust Income Idea', 'string', 'brand'],
 
             // Hero

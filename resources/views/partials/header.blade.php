@@ -18,9 +18,26 @@
              The mark is decorative; the wordmark carries the site name. --}}
         <a href="{{ route('home') }}" class="flex shrink-0 items-center gap-2.5">
             @if($logo = setting('brand.logo'))
-                <img src="{{ $logo }}" alt="" aria-hidden="true"
-                     class="h-12 w-12 shrink-0 rounded-xl object-cover ring-1 ring-white/15 shadow-[0_0_24px_rgba(255,193,7,0.22)]"
-                     onerror="this.style.display='none'; this.nextElementSibling && (this.nextElementSibling.style.display='flex');">
+                {{-- The mark is drawn at 48 pixels across, so the small copy is
+                     used when it is there. It weighs a fraction of the file the
+                     browser used to download for it. --}}
+                @if(str_ends_with($logo, '.jpg') || str_ends_with($logo, '.jpeg') || str_ends_with($logo, '.png'))
+                    @include('partials.picture', [
+                        'src' => $logo,
+                        'webp' => preg_replace('/\.(jpe?g|png)$/i', '-192.webp', $logo),
+                        'alt' => '',
+                        'sizes' => '48px',
+                        'class' => 'h-12 w-12 shrink-0 rounded-xl object-cover ring-1 ring-white/15 shadow-[0_0_24px_rgba(255,193,7,0.22)]',
+                        'loading' => 'eager',
+                        'decoding' => 'sync',
+                        'attributes' => ['aria-hidden' => 'true', 'onerror' => "this.style.display='none'; this.nextElementSibling && (this.nextElementSibling.style.display='flex');"],
+                    ])
+                @else
+                    <img src="{{ $logo }}" alt="" aria-hidden="true"
+                         class="h-12 w-12 shrink-0 rounded-xl object-cover ring-1 ring-white/15 shadow-[0_0_24px_rgba(255,193,7,0.22)]"
+                         width="48" height="48" loading="eager" decoding="sync"
+                         onerror="this.style.display='none'; this.nextElementSibling && (this.nextElementSibling.style.display='flex');">
+                @endif
                 {{-- Fallback mark, shown if the logo image fails to load --}}
                 <span class="hidden h-10 w-10 shrink-0 place-items-center rounded-[10px] border border-[var(--color-gold)]/40 bg-black/40 text-[var(--color-gold)]">
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

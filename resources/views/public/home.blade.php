@@ -165,8 +165,19 @@
                                             {{-- The play overlay also covers the YouTube
                                                  "P" watermark baked into hqdefault thumbs. --}}
                                             <span class="relative block aspect-video w-full">
-                                                <img src="{{ $thumbSrc }}" alt="" class="h-full w-full object-cover" loading="lazy"
-                                                     onerror="this.src='{{ $ytThumb }}'">
+                                                @if($customThumb && (str_ends_with($customThumb, '.jpg') || str_ends_with($customThumb, '.jpeg') || str_ends_with($customThumb, '.png')))
+                                                    @include('partials.picture', [
+                                                        'src' => asset($customThumb),
+                                                        'webp' => preg_replace('/\.(jpe?g|png)$/i', '-480.webp', $customThumb),
+                                                        'alt' => '',
+                                                        'sizes' => '(min-width: 640px) 50vw, 100vw',
+                                                        'class' => 'h-full w-full object-cover',
+                                                        'attributes' => ['onerror' => "this.src='".$ytThumb."'"],
+                                                    ])
+                                                @else
+                                                    <img src="{{ $thumbSrc }}" alt="" class="h-full w-full object-cover" loading="lazy"
+                                                         onerror="this.src='{{ $ytThumb }}'">
+                                                @endif
                                                 <span class="absolute inset-0 grid place-items-center bg-black/25 transition-colors group-hover:bg-black/10">
                                                     <span class="grid h-11 w-11 place-items-center rounded-full bg-black/55 text-white backdrop-blur-sm">
                                                         <svg class="h-4 w-4 translate-x-[1px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
@@ -631,7 +642,14 @@
                  role="button"
                  tabindex="0"
                  aria-label="Play video: {{ $showcaseTitle }}">
-                <img class="showcase-thumb" src="{{ asset($showcaseThumb) }}" alt="{{ $showcaseTitle }}" loading="lazy">
+                @include('partials.picture', [
+                    'src' => asset($showcaseThumb),
+                    'webp' => preg_replace('/\.(jpe?g|png)$/i', '-960.webp', $showcaseThumb),
+                    'webpSmall' => preg_replace('/\.(jpe?g|png)$/i', '-480.webp', $showcaseThumb),
+                    'alt' => $showcaseTitle,
+                    'sizes' => '(min-width: 1150px) 1120px, 100vw',
+                    'class' => 'showcase-thumb',
+                ])
                 <div class="showcase-play" aria-hidden="true">
                     <svg class="ml-1 h-7 w-7" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
                 </div>
