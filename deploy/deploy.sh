@@ -78,6 +78,26 @@ cd "$TARGET"
 
 log "release $RELEASE ($COMMIT)"
 
+# --- Keep this script up to date ---------------------------------------------
+# The script on the server is the one the pipeline runs, so a fix to it has to
+# reach the server before it can take effect. Copying it by hand every time is
+# easy to forget, and a server left on an old copy will fail in ways the fix
+# was meant to prevent.
+#
+# The copy that came with the release is installed over the running one. It is
+# done here, before the build, so that even if the build fails the server is
+# already running the newer script. The running script is not affected by
+# being replaced: bash reads the file as it goes.
+if [ -f "$TARGET/deploy/deploy.sh" ] && [ "$TARGET/deploy/deploy.sh" != "$SHARED_DIR/deploy.sh" ]; then
+    if install -m 750 -o root -g root "$TARGET/deploy/deploy.sh" "$SHARED_DIR/deploy.sh.new" 2>/dev/null \
+        && mv -f "$SHARED_DIR/deploy.sh.new" "$SHARED_DIR/deploy.sh" 2>/dev/null; then
+        log "this script was updated on the server"
+    else
+        rm -f "$SHARED_DIR/deploy.sh.new" 2>/dev/null || true
+        log "this script could not be updated on the server"
+    fi
+fi
+
 # --- Build as the web user --------------------------------------------------
 # The script is often run as root (by an administrator or by a client who owns
 # the server). Composer and npm must not run as root, and files they create
