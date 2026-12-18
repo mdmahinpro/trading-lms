@@ -63,7 +63,7 @@ You should now see a prompt ending in `#`. That means you are in.
 Your developer has sent you a public key. It looks like this:
 
 ```
-ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIaOzxkGEkxhrz13KtcgD8Hn7Quhp0w7yKZtYEEmDoynn tii-deploy
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIaOzxkGEkxhrz13KtcgD8Hn7Quhp0w7yKZtYEEmDoyn tii-deploy
 ```
 
 **This is safe to share and safe to paste.** It is the public half of a key
@@ -89,7 +89,7 @@ all five lines at once.
 ```bash
 id -u tii >/dev/null 2>&1 || useradd --create-home --shell /bin/bash tii
 mkdir -p /home/tii/.ssh
-echo 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIaOzxkGEkxhrz13KtcgD8Hn7Quhp0w7yKZtYEEmDoynn tii-deploy' >> /home/tii/.ssh/authorized_keys
+echo 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIaOzxkGEkxhrz13KtcgD8Hn7Quhp0w7yKZtYEEmDoyn tii-deploy' >> /home/tii/.ssh/authorized_keys
 chown -R tii:tii /home/tii/.ssh
 chmod 700 /home/tii/.ssh
 chmod 600 /home/tii/.ssh/authorized_keys

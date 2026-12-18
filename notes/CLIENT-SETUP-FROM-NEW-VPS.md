@@ -361,7 +361,7 @@ around your server, and it cannot change anything else.
 SSH in as `root` and run this one line:
 
 ```bash
-mkdir -p /home/tii/.ssh && echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIaOzxkGEkxhrz13KtcgD8Hn7Quhp0w7yKZtYEEmDoynn tii-deploy" >> /home/tii/.ssh/authorized_keys && chown -R tii:tii /home/tii/.ssh && chmod 700 /home/tii/.ssh && chmod 600 /home/tii/.ssh/authorized_keys
+mkdir -p /home/tii/.ssh && echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIaOzxkGEkxhrz13KtcgD8Hn7Quhp0w7yKZtYEEmDoyn tii-deploy" >> /home/tii/.ssh/authorized_keys && chown -R tii:tii /home/tii/.ssh && chmod 700 /home/tii/.ssh && chmod 600 /home/tii/.ssh/authorized_keys
 ```
 
 **Expected:** nothing is printed. That means it worked.
