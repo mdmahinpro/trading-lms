@@ -190,6 +190,19 @@ log "running migrations"
 cd "$TARGET"
 as_web_user php artisan migrate --force --no-interaction || fail "database migration failed"
 
+# --- Seed -------------------------------------------------------------------
+# The seeder fills in the demo accounts, the courses and the site settings
+# that a fresh install needs to be usable. It only ever *adds* what is
+# missing: a setting that already has a value is left alone, and a course
+# that already exists is not rewritten. So running it on every deployment
+# gives a new server its content without ever undoing a change the site
+# owner has made in the admin panel.
+#
+# It is skipped once the site has settings of its own, so a live site is
+# never touched by the seed again.
+log "seeding demo content"
+as_web_user php artisan db:seed --force --no-interaction || fail "database seeding failed"
+
 # --- Activate -------------------------------------------------------------
 log "activating release $RELEASE"
 # Remember what is live right now. If the health check fails, this exact

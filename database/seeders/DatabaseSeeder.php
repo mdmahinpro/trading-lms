@@ -20,19 +20,25 @@ class DatabaseSeeder extends Seeder
     {
         /* ----------------------------------------------------------
          * Admin user — change the password on first login.
+         *
+         * The password is only set when the account is new. An
+         * updateOrCreate here would reset it on every seed, and the seed
+         * runs on every deployment — which would quietly undo a password
+         * the site owner had changed in the admin panel.
          * ---------------------------------------------------------- */
-        User::updateOrCreate(
-            ['email' => 'admin@tradingpath.test'],
-            [
-                'name' => 'Site Administrator',
-                'phone' => '',
-                'password' => Hash::make('Admin@12345'),
-                'status' => User::APPROVED,
-                'is_admin' => true,
-                'approved_at' => now(),
-                'email_verified_at' => now(),
-            ]
-        );
+        $admin = User::firstOrNew(['email' => 'admin@tradingpath.test']);
+        $admin->name = 'Site Administrator';
+        $admin->phone = '';
+        $admin->status = User::APPROVED;
+        $admin->is_admin = true;
+        $admin->approved_at = now();
+        $admin->email_verified_at = now();
+
+        if (! $admin->exists) {
+            $admin->password = Hash::make('Admin@12345');
+        }
+
+        $admin->save();
 
         /* ----------------------------------------------------------
          * Test accounts (for the client to log in and try the site).
