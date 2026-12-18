@@ -27,6 +27,15 @@ BRANCH="${DEPLOY_BRANCH:-main}"
 REPO_URL="${DEPLOY_REPO:-https://github.com/mdmahinpro/trading-lms.git}"
 KEEP_RELEASES="${KEEP_RELEASES:-5}"
 
+# The domain the site answers on. It is taken from the shared environment
+# file, where the site already keeps it, so the health check asks for the
+# site by its real name rather than by the machine's address.
+SITE_DOMAIN="${SITE_DOMAIN:-}"
+if [ -z "$SITE_DOMAIN" ] && [ -f "$SHARED_DIR/.env" ]; then
+    SITE_URL="$(grep -E '^APP_URL=' "$SHARED_DIR/.env" | head -1 | cut -d= -f2- | tr -d "'\" ")"
+    SITE_DOMAIN="$(printf '%s' "$SITE_URL" | sed -E 's#^[a-zA-Z]+://##; s#/.*$##; s#^www\.##')"
+fi
+
 log() { echo "[deploy $(date '+%Y-%m-%d %H:%M:%S')] $*"; }
 fail() { echo "[deploy] FAILED: $*" >&2; exit 1; }
 
@@ -252,7 +261,16 @@ log "running health check"
 sleep 2
 
 if command -v curl >/dev/null; then
-    CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 http://127.0.0.1/up || echo 000)"
+    # The check has to ask for the site the way a visitor would, so it sends
+    # the Host header of the real domain. Without it Nginx answers with the
+    # default server's page, which is a 404 even when the site is working.
+    #
+    # The check also follows redirects. Once a certificate has been issued,
+    # the server answers plain HTTP with a 301 to the secure address, and a
+    # check that does not follow it would see 301, decide the release is
+    # broken, and roll back a perfectly good deployment.
+    CODE="$(curl -s -o /dev/null -w '%{http_code}' -L --max-time 20 \
+        -H "Host: ${SITE_DOMAIN:-localhost}" http://127.0.0.1/up 2>/dev/null || echo 000)"
 
     if [ "$CODE" != "200" ]; then
         log "health check returned $CODE — rolling back to the previous release"
