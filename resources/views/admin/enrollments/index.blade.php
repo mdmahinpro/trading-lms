@@ -39,7 +39,8 @@
                             <b class="{{ $p->status === 'verified' ? 'text-emerald-300' : ($p->status === 'rejected' ? 'text-red-300' : 'text-amber-300') }}">{{ ucfirst($p->status) }}</b>
                         </span>
                         @if($p->screenshot)
-                            <a href="{{ asset('storage/'.$p->screenshot) }}" target="_blank" class="text-[var(--color-gold)] underline">View screenshot</a>
+                            @php($shot = uploaded_image($p->screenshot))
+                            <a href="{{ $shot['src'] }}" target="_blank" class="text-[var(--color-gold)] underline">View screenshot</a>
                         @endif
                     </div>
                     @if($p->status === 'pending')

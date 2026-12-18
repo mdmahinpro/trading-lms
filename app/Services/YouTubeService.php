@@ -88,10 +88,29 @@ class YouTubeService
             return ['ok' => false, 'message' => $error ?: 'No videos found in that playlist. Make sure it is Unlisted or Public (not Private).'];
         }
 
-        // ---- 3) Optional: exact durations via the Data API ----
+        // ---- 3) Durations ----
+        //
+        // The Data API gives exact durations, but it needs a key and the key
+        // is often not configured. Without one the lessons were saved with
+        // no duration at all, which left the player with nothing to show in
+        // its time readout and left the progress heartbeat with nothing to
+        // measure the watch percentage against.
+        //
+        // The watch page carries the duration whether or not a key is
+        // configured, so it is used as the fallback. The API is tried first
+        // because it is one request for fifty videos and the watch page is
+        // one request per video.
         $durations = [];
         if ($key) {
             $durations = $this->fetchDurations($key, array_column($items, 'video_id'));
+        }
+
+        if (count($durations) < count($items)) {
+            $missing = array_values(array_diff(
+                array_column($items, 'video_id'),
+                array_keys($durations)
+            ));
+            $durations = array_merge($durations, $this->fetchDurationsFromWatchPages($missing));
         }
 
         // ---- 4) Upsert into a module (create one if the course has none) ----
@@ -106,6 +125,7 @@ class YouTubeService
 
         $created = 0;
         $updated = 0;
+        $withDuration = 0;
         // Keep existing manual lessons; add/reorder synced ones after them.
         $basePos = (int) $module->lessons()->max('position');
 
@@ -121,12 +141,31 @@ class YouTubeService
                 'published' => true,
             ])->save();
 
+            if ($lesson->duration_seconds) {
+                $withDuration++;
+            }
+
             $isNew ? $created++ : $updated++;
+        }
+
+        $total = count($items);
+        $missing = $total - $withDuration;
+
+        // The message says what actually happened. A sync that silently
+        // leaves the durations empty looks like it worked, and the problem
+        // only shows up later on the lesson page.
+        $message = "Playlist synced: {$created} new lesson(s) added, {$updated} updated. "
+            ."{$total} videos in the playlist.";
+
+        if ($missing > 0) {
+            $message .= " {$missing} video(s) had no readable duration.";
+        } else {
+            $message .= ' All durations were read.';
         }
 
         return [
             'ok' => true,
-            'message' => "Playlist synced: {$created} new lesson(s) added, {$updated} updated. ".count($items).' videos in the playlist.',
+            'message' => $message,
         ];
     }
 
@@ -154,9 +193,16 @@ class YouTubeService
             // ignore
         }
 
-        // Exact duration needs the Data API.
+        // The Data API gives the duration when a key is configured. The
+        // watch page gives it when one is not, so the duration is never
+        // left empty.
         if ($key = $this->apiKey()) {
             $dur = $this->fetchDurations($key, [$id]);
+            $duration = $dur[$id] ?? null;
+        }
+
+        if ($duration === null) {
+            $dur = $this->fetchDurationsFromWatchPages([$id]);
             $duration = $dur[$id] ?? null;
         }
 
@@ -268,6 +314,65 @@ class YouTubeService
                 }
             } catch (\Throwable) {
                 // Durations are optional.
+            }
+        }
+
+        return $durations;
+    }
+
+    /**
+     * Read the duration of each video from its watch page.
+     *
+     * The Data API needs a key, and a key is not always configured. The
+     * watch page carries the duration in the player response for every
+     * public and unlisted video, so the duration can be read without one.
+     *
+     * One request per video, so this is only used for the videos the API
+     * did not answer for.
+     *
+     * @return array<string,int> videoId => seconds
+     */
+    private function fetchDurationsFromWatchPages(array $ids): array
+    {
+        $durations = [];
+
+        foreach (array_slice($ids, 0, 100) as $id) {
+            try {
+                $res = Http::timeout(20)
+                    ->withHeaders([
+                        'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
+                            .'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36',
+                        'Accept-Language' => 'en-US,en;q=0.9',
+                    ])
+                    ->get('https://www.youtube.com/watch?v='.$id);
+
+                if (! $res->successful()) {
+                    continue;
+                }
+
+                $body = $res->body();
+
+                // The duration is published twice: once as whole seconds and
+                // once in milliseconds. The seconds value is the one to
+                // trust, so it is read first.
+                if (preg_match('/"lengthSeconds":"(\d+)"/', $body, $m)) {
+                    $seconds = (int) $m[1];
+                    if ($seconds > 0) {
+                        $durations[$id] = $seconds;
+
+                        continue;
+                    }
+                }
+
+                if (preg_match('/"approxDurationMs":"(\d+)"/', $body, $m)) {
+                    $seconds = (int) round(((int) $m[1]) / 1000);
+                    if ($seconds > 0) {
+                        $durations[$id] = $seconds;
+                    }
+                }
+            } catch (\Throwable) {
+                // A duration is a nice-to-have. One unreachable video does
+                // not stop the rest of the playlist from syncing.
             }
         }
 

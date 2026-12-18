@@ -54,9 +54,19 @@ return [
         //
         // 'unsafe-inline' in style-src is required because Tailwind utilities
         // and the Alpine bindings set inline styles at runtime.
+        //
+        // script-src has to allow the YouTube iframe API. The lesson player
+        // builds its own controls on top of the embed, so it needs the
+        // JavaScript API rather than a bare iframe. Without this origin the
+        // browser refuses to load the script, the player never initialises,
+        // and every lesson shows "the video could not load".
+        //
+        // The player only reads the API from this origin and creates its
+        // embed frames against it, so the origin is narrowed to the API
+        // host rather than the whole of youtube.com.
         'Content-Security-Policy' => implode('; ', [
             "default-src 'self'",
-            "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com",
+            "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com https://www.youtube.com",
             "style-src 'self' 'unsafe-inline' https://fonts.gstatic.com",
             "font-src 'self' https://fonts.gstatic.com data:",
             "img-src 'self' data: blob: https://i.ytimg.com https://*.ytimg.com",

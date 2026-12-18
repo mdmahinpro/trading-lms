@@ -72,7 +72,7 @@ class CourseThumbnailUploadTest extends TestCase
         Storage::disk('public')->assertExists($course->thumbnail);
     }
 
-    public function test_avif_thumbnail_is_stored_in_a_browser_displayable_format(): void
+    public function test_avif_thumbnail_is_stored_as_avif_with_a_jpeg_fallback(): void
     {
         Storage::fake('public');
 
@@ -86,14 +86,25 @@ class CourseThumbnailUploadTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $course = Course::where('title', 'AVIF Format Course')->firstOrFail();
+
+        // The stored path is the master format. AVIF is the smallest, so it
+        // is what the browser is sent to.
+        $this->assertStringEndsWith('.avif', $course->thumbnail);
+
         $contents = Storage::disk('public')->get($course->thumbnail);
 
         $this->assertNotEmpty($contents);
         $this->assertSame(
-            'image/jpeg',
+            'image/avif',
             (new \finfo(FILEINFO_MIME_TYPE))->buffer($contents),
-            'AVIF uploads should be converted to a widely supported image format.'
+            'An AVIF upload is stored as AVIF.'
         );
+
+        // The JPEG fallback has to exist beside it, so a browser without
+        // AVIF support still gets a picture.
+        $base = substr($course->thumbnail, 0, -(strlen(pathinfo($course->thumbnail, PATHINFO_EXTENSION)) + 1));
+
+        Storage::disk('public')->assertExists($base.'.jpg');
     }
 
     public function test_home_renders_the_stored_course_thumbnail(): void

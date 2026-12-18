@@ -37,9 +37,14 @@
             <label class="mb-1 block text-xs text-white/50">Position</label>
             <input name="position" type="number" min="0" value="{{ old('position', $testimonial->position ?? 0) }}" class="field">
         </div>
-        <div>
+        <div class="sm:col-span-2">
             <label class="mb-1 block text-xs text-white/50">Photo</label>
-            <input type="file" name="photo" accept="image/*" class="field !py-2 text-xs">
+            @include('partials.image-upload', [
+                'name' => 'photo',
+                'label' => 'Testimonial photo',
+                'hint' => 'Shown next to the review. A square picture works best.',
+                'src' => (old('photo') ?? ($testimonial->photo ?? null)) ? uploaded_image(old('photo') ?? $testimonial->photo) : null,
+            ])
         </div>
         <label class="flex items-center gap-2 text-sm sm:col-span-2">
             <input type="hidden" name="published" value="0">

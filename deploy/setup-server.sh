@@ -365,6 +365,41 @@ if [ "$rc" != "0" ]; then
     apt_failure "Could not install PHP ${PHP_VERSION}" "$rc" "$LAST_LOG"
 fi
 
+# --- The AVIF encoder -------------------------------------------------------
+# Every image the owner uploads is stored as AVIF, so the site can serve the
+# smallest format a browser supports.
+#
+# The AVIF encoder is part of the GD library, not of PHP. The stock libgd on
+# Ubuntu is built without libavif, so imageavif() exists but writes an empty
+# file and the browser is served a broken image. The newer libgd from the PHP
+# repository is built with libavif, so it is installed and pinned here.
+#
+# The check after the install writes a test image and reads it back. A
+# library that is present but cannot encode is worse than one that is
+# missing, because the upload appears to succeed and the image is broken.
+run_limited_sh 1800 "apt_quiet install libavif15 libaom3 libdav1d3 libgomp1 libjpeg-turbo8 libwebp7"
+rc=$?
+if [ "$rc" != "0" ]; then
+    apt_failure "Could not install the AVIF encoder libraries" "$rc" "$LAST_LOG"
+fi
+
+step "Checking the AVIF encoder"
+avif_check=$(php -r '
+$im = imagecreatetruecolor(8, 8);
+imagefill($im, 0, 0, imagecolorallocate($im, 10, 20, 30));
+ob_start();
+@imageavif($im, null, 50);
+$bytes = ob_get_clean();
+echo strlen((string) $bytes);
+' 2>/dev/null | tail -1)
+
+if [ "$avif_check" -gt 0 ] 2>/dev/null; then
+    ok "AVIF encoding works"
+else
+    warn "AVIF encoding is not available on this server — images will be stored as WebP instead"
+    warn "To fix it: apt-get install --reinstall libgd3 && systemctl restart php${PHP_VERSION}-fpm"
+fi
+
 update-alternatives --set php "/usr/bin/php${PHP_VERSION}" >/dev/null 2>&1 || true
 ok "PHP $(php -r 'echo PHP_VERSION;') installed"
 

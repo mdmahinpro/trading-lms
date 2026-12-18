@@ -226,10 +226,30 @@ export function initCourseEditor() {
             const res = await api(urls.updateCourse, { method: 'PUT', form });
             applyCurriculum(res.course);
 
-            const preview = el('#thumbnail-preview');
-            if (preview && res.course?.thumbnail) {
-                preview.src = `/storage/${res.course.thumbnail}`;
-                preview.classList.remove('hidden');
+            // The upload field shows the current image in a <picture>, so
+            // the sources are refreshed rather than a single <img>.
+            const field = input.closest('[data-upload-field]');
+            const holder = field?.querySelector('.upload-field-preview');
+            if (holder && res.course?.thumbnail) {
+                const base = `/storage/${res.course.thumbnail.replace(/\.[^.]+$/, '')}`;
+                const picture = holder.querySelector('picture') || document.createElement('picture');
+                picture.innerHTML = '';
+
+                const img = document.createElement('img');
+                img.src = `/storage/${res.course.thumbnail}`;
+                img.alt = 'Course thumbnail';
+                img.className = 'upload-field-image';
+
+                const avif = document.createElement('source');
+                avif.type = 'image/avif';
+                avif.srcset = `${base}.avif`;
+
+                const webp = document.createElement('source');
+                webp.type = 'image/webp';
+                webp.srcset = `${base}.webp`;
+
+                picture.append(avif, webp, img);
+                holder.replaceChildren(picture);
             }
             toast('Thumbnail updated.', 'ok');
         } catch (e) {

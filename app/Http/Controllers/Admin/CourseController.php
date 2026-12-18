@@ -20,13 +20,23 @@ class CourseController extends Controller
 
     public function create()
     {
-        return view('admin.courses.form', ['course' => new Course(['status' => 'draft'])]);
+        // A new course starts published. The owner asked for the course to
+        // appear on the site, and a course that is silently held back as a
+        // draft is the reason a new course seemed to vanish.
+        return view('admin.courses.form', ['course' => new Course(['status' => 'published'])]);
     }
 
     public function store(Request $request, ImageUploadService $images)
     {
         $data = $this->validated($request, $images);
         $data['slug'] = $this->uniqueSlug($data['slug'] ?? $data['title']);
+
+        // A new course joins the end of the order. The form leaves the
+        // position empty most of the time, and a position of zero put the
+        // course at the very front of the home page.
+        if (blank($data['position'] ?? null)) {
+            $data['position'] = Course::nextPosition();
+        }
 
         if ($request->hasFile('thumbnail')) {
             $data['thumbnail'] = $images->store($request->file('thumbnail'), 'courses');
@@ -99,7 +109,6 @@ class CourseController extends Controller
 
         $data['currency'] = 'USD';
         $data['is_featured'] = $request->boolean('is_featured');
-        $data['position'] = $data['position'] ?? 0;
         $data['bullets'] = collect(explode("\n", (string) ($data['bullets'] ?? '')))
             ->map(fn ($b) => trim($b))->filter()->values()->all();
 

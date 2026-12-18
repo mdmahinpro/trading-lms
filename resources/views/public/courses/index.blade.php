@@ -25,7 +25,12 @@
                 <p class="mt-1 copy-muted">{{ $course->tagline }}</p>
 
                 <ul class="mt-4 space-y-2 copy-muted">
-                    @foreach(array_slice($course->bullets ?? [], 0, 5) as $b)
+                    {{-- Blade cannot parse a null-coalescing operator inside a
+                         directive argument, so the list is prepared first. --}}
+                    @php
+                        $bullets = array_slice($course->bullets ?? [], 0, 5);
+                    @endphp
+                    @foreach($bullets as $b)
                         <li class="flex items-start gap-2"><span class="mt-0.5 text-[var(--color-gold)]">✓</span>{{ $b }}</li>
                     @endforeach
                 </ul>

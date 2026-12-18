@@ -1,33 +1,50 @@
 {{--
     A picture that serves the smallest file the browser can use.
 
-    The images the site draws are much smaller on screen than the file that
-    is stored: the header mark is 48 pixels across, and the course cards
-    are about 380 pixels wide. Serving the full-size file made every page
-    download far more than it needed to.
+    Every image the owner uploads is stored three times: as AVIF, as WebP
+    and as JPEG, all with the same base name. This partial points a
+    browser at the AVIF first, the WebP second and the JPEG last, so the
+    browser downloads the smallest file it can display and still gets an
+    image on a browser that understands none of the modern formats.
 
-    The <picture> element offers the modern formats first and the original
-    file last, so a browser that does not understand WebP still gets an
-    image. The "sizes" attribute tells the browser which file it needs
-    before it has downloaded anything.
+    The "sizes" attribute tells the browser which file it needs before it
+    has downloaded anything, and "loading" keeps an image below the fold
+    from slowing down the page it is on.
 
-    Usage:
+    Usage for an uploaded image:
         @include('partials.picture', [
-            'src' => '/images/videos/forex-beginner-30min.jpg',
-            'webp' => '/images/videos/forex-beginner-30min-960.webp',
-            'webpSmall' => '/images/videos/forex-beginner-30min-480.webp',
+            'src' => asset('storage/'.$course->thumbnail),
+            'variants' => ['avif', 'webp', 'jpg'],
+            'base' => asset('storage/'.Str::beforeLast($course->thumbnail, '.')),
             'alt' => $course->title,
-            'sizes' => '(min-width: 768px) 33vw, 100vw',
             'class' => 'h-full w-full object-cover',
-            'loading' => 'lazy',
+        ])
+
+    Usage for a static image that only has one file:
+        @include('partials.picture', [
+            'src' => asset('/images/brand/logo.svg'),
+            'alt' => 'Trust Income Idea',
         ])
 --}}
 @php
     $loading = $loading ?? 'lazy';
     $decoding = $decoding ?? 'async';
     $sizes = $sizes ?? '100vw';
+    $variants = $variants ?? [];
+    $base = $base ?? null;
+
+    // The modern formats, in the order a browser should try them.
+    $sources = [
+        'avif' => 'image/avif',
+        'webp' => 'image/webp',
+    ];
 @endphp
 <picture>
+    @foreach($sources as $extension => $type)
+        @if(in_array($extension, $variants, true) && $base)
+            <source type="{{ $type }}" srcset="{{ $base }}.{{ $extension }}">
+        @endif
+    @endforeach
     @if(!empty($webpSmall))
         <source type="image/webp" media="(max-width: 767px)" srcset="{{ $webpSmall }}">
     @endif
@@ -42,7 +59,8 @@
          loading="{{ $loading }}"
          decoding="{{ $decoding }}"
          @class($class ?? null)
-         @foreach(($attributes ?? []) as $name => $value)
-             {{ $name }}="{{ $value }}"
-         @endforeach>
+         @foreach(($attributes ?? []) as $attrName => $attrValue)
+             {{ $attrName }}="{{ $attrValue }}"
+         @endforeach
+    >
 </picture>

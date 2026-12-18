@@ -223,7 +223,9 @@
                 <p class="mb-2 text-[11px] font-semibold uppercase tracking-wide text-white/40">{{ $module->title }}</p>
                 <ul class="space-y-0.5">
                     @foreach($module->lessons as $l)
-                        @php($isComplete = in_array($l->id, $completed))
+                        @php
+                            $isComplete = in_array($l->id, $completed);
+                        @endphp
                         <li>
                             <a href="{{ route('learn.lesson', [$course, $l]) }}" data-lesson-id="{{ $l->id }}"
                                class="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs {{ $l->id === $lesson->id ? 'bg-[var(--color-gold)]/15 text-white' : 'text-white/60 hover:bg-white/5 hover:text-white' }}">

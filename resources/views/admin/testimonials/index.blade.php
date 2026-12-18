@@ -12,7 +12,15 @@
             <div class="flex items-start justify-between gap-3">
                 <div class="flex items-center gap-3">
                     @if($t->photo)
-                        <img src="{{ asset('storage/'.$t->photo) }}" class="h-10 w-10 rounded-full object-cover">
+                        @php($avatar = uploaded_image($t->photo))
+                        @include('partials.picture', [
+                            'src' => $avatar['src'],
+                            'base' => $avatar['base'],
+                            'variants' => $avatar['variants'],
+                            'alt' => $t->name,
+                            'class' => 'h-10 w-10 rounded-full object-cover',
+                            'sizes' => '40px',
+                        ])
                     @else
                         <span class="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-gold)]/20 text-sm font-bold text-[var(--color-gold)]">{{ strtoupper(substr($t->name, 0, 1)) }}</span>
                     @endif

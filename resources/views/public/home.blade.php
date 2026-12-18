@@ -370,13 +370,29 @@
         </div>
 
         <div class="grid gap-4 md:grid-cols-3">
-            @foreach($courses->take(3) as $course)
+            {{-- Every published course is listed here. The three-card cap
+                 used to sit here, which meant a course added after the third
+                 one never reached the home page at all. The featured ones
+                 are already first in the order, so they still lead. --}}
+            @foreach($courses as $course)
                 <article class="service-card reveal transition hover:border-[var(--color-gold)]/40">
                     {{-- Reference cards lead with a visual band, then the copy. --}}
                     <div class="relative grid aspect-[16/9] w-full place-items-center overflow-hidden bg-gradient-to-br from-[#1c1c1b] to-[#0e0e0e]">
                         @if($course->thumbnail)
-                            {{-- Stored thumbnails live on the public disk, under /storage/. --}}
-                            <img src="{{ asset('storage/'.ltrim($course->thumbnail, '/')) }}" alt="{{ $course->title }}" class="h-full w-full object-cover" loading="lazy">
+                            {{-- Stored thumbnails live on the public disk, under /storage/. They are
+                                 stored as AVIF, WebP and JPEG with the same base name, so the
+                                 browser is offered the smallest format it can display. --}}
+                            @php
+                                $thumb = uploaded_image($course->thumbnail);
+                            @endphp
+                            @include('partials.picture', [
+                                'src' => $thumb['src'],
+                                'base' => $thumb['base'],
+                                'variants' => $thumb['variants'],
+                                'alt' => $course->title,
+                                'class' => 'h-full w-full object-cover',
+                                'sizes' => '(min-width: 768px) 33vw, 100vw',
+                            ])
                         @else
                             <span class="grid h-14 w-14 place-items-center rounded-full bg-white/[0.04] text-[var(--color-gold)]">
                                 <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 17l5-6 4 4 4-6 5 5"/><path d="M3 21h18"/></svg>
@@ -391,7 +407,12 @@
                         <h3 class="h-card">{{ $course->title }}</h3>
                         <p class="mt-2 copy-muted">{{ $course->tagline }}</p>
                         <ul class="mt-4 space-y-2 copy-muted">
-                            @foreach(array_slice($course->bullets ?? [], 0, 4) as $b)
+                            {{-- Blade cannot parse a null-coalescing operator inside a
+                                 directive argument, so the list is prepared first. --}}
+                            @php
+                                $bullets = array_slice($course->bullets ?? [], 0, 4);
+                            @endphp
+                            @foreach($bullets as $b)
                                 <li class="flex items-start gap-2"><span class="mt-0.5 text-[var(--color-gold)]">✓</span>{{ $b }}</li>
                             @endforeach
                         </ul>
@@ -706,7 +727,17 @@
                     <blockquote class="copy">“{{ $t->quote }}”</blockquote>
                     <figcaption class="mt-4 flex items-center gap-3">
                         @if($t->photo)
-                            <img src="{{ asset('storage/'.$t->photo) }}" alt="{{ $t->name }}" class="h-9 w-9 rounded-full object-cover">
+                            @php
+                                $avatar = uploaded_image($t->photo);
+                            @endphp
+                            @include('partials.picture', [
+                                'src' => $avatar['src'],
+                                'base' => $avatar['base'],
+                                'variants' => $avatar['variants'],
+                                'alt' => $t->name,
+                                'class' => 'h-9 w-9 rounded-full object-cover',
+                                'sizes' => '36px',
+                            ])
                         @else
                             <span class="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--color-gold)]/20 text-xs font-bold text-[var(--color-gold)]">{{ strtoupper(substr($t->name, 0, 1)) }}</span>
                         @endif

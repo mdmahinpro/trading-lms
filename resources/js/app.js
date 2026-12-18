@@ -3,6 +3,7 @@ import Alpine from 'alpinejs';
 import collapse from '@alpinejs/collapse';
 import { initReveal } from './reveal';
 import { initPublicNavigation } from './public-navigation';
+import { initImageUploads } from './image-upload';
 
 Alpine.plugin(collapse);
 
@@ -108,6 +109,7 @@ Alpine.data('vipChecker', () => ({
 
 document.addEventListener('DOMContentLoaded', () => {
     initReveal();
+    initImageUploads();
 });
 
 Alpine.start();

@@ -19,7 +19,15 @@
                 <blockquote class="copy">“{{ $t->quote }}”</blockquote>
                 <figcaption class="mt-4 flex items-center gap-3">
                     @if($t->photo)
-                        <img src="{{ asset('storage/'.$t->photo) }}" alt="{{ $t->name }}" class="h-9 w-9 rounded-full object-cover">
+                        @php($avatar = uploaded_image($t->photo))
+                        @include('partials.picture', [
+                            'src' => $avatar['src'],
+                            'base' => $avatar['base'],
+                            'variants' => $avatar['variants'],
+                            'alt' => $t->name,
+                            'class' => 'h-9 w-9 rounded-full object-cover',
+                            'sizes' => '36px',
+                        ])
                     @else
                         <span class="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--color-gold)]/20 text-xs font-bold text-[var(--color-gold)]">{{ strtoupper(substr($t->name, 0, 1)) }}</span>
                     @endif

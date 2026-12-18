@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
+use App\Services\ImageUploadService;
 use Illuminate\Http\Request;
 
 class SettingController extends Controller
@@ -15,7 +16,7 @@ class SettingController extends Controller
         return view('admin.settings.index', compact('grouped'));
     }
 
-    public function update(Request $request)
+    public function update(Request $request, ImageUploadService $images)
     {
         // Accept arbitrary key/value pairs posted from the settings form.
         $values = $request->input('settings', []);
@@ -44,7 +45,7 @@ class SettingController extends Controller
             if (! $existing || ! $file) {
                 continue;
             }
-            $path = $file->store('settings', 'public');
+            $path = $images->store($file, 'settings');
             Setting::set($key, '/storage/'.$path, 'image', $existing->group);
         }
 
@@ -52,15 +53,18 @@ class SettingController extends Controller
     }
 
     /** Upload an image for an image-type setting (logo, mentor photo, QR codes, thumbnails). */
-    public function uploadImage(Request $request)
+    public function uploadImage(Request $request, ImageUploadService $images)
     {
         $request->validate([
             'key' => ['required', 'string', 'exists:settings,key'],
-            'image' => ['required', 'image', 'mimes:png,jpg,jpeg,webp,svg', 'max:4096'],
+            // The service accepts AVIF as well, which Laravel's own "image"
+            // rule rejects. The formats are listed so a design tool that
+            // hands over an AVIF is not refused.
+            'image' => $images->rules(),
         ]);
 
         $setting = Setting::where('key', $request->key)->firstOrFail();
-        $path = $request->file('image')->store('settings', 'public');
+        $path = $images->store($request->file('image'), 'settings');
 
         Setting::set($setting->key, '/storage/'.$path, 'image', $setting->group);
 

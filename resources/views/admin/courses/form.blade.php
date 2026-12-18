@@ -123,7 +123,8 @@
                     </div>
                     <div>
                         <label class="mb-1 block text-[11px] font-semibold text-white/50">Position</label>
-                        <input name="position" type="number" min="0" value="{{ old('position', 0) }}" class="field">
+                        <input name="position" type="number" min="0" value="{{ old('position') }}" class="field" placeholder="Last">
+                        <p class="mt-1 text-[11px] text-white/35">Leave empty to add it to the end of the list.</p>
                     </div>
                     <div class="sm:col-span-2">
                         <label class="mb-1 block text-[11px] font-semibold text-white/50">Bullets (one per line)</label>
@@ -135,20 +136,31 @@
                     </div>
                     <div class="sm:col-span-2">
                         <label class="mb-1 block text-[11px] font-semibold text-white/50">Thumbnail</label>
-                        <input type="file" name="thumbnail" accept="image/*" class="field !py-2 text-xs">
+                        @include('partials.image-upload', [
+                            'name' => 'thumbnail',
+                            'label' => 'Course thumbnail',
+                            'hint' => 'Shown on the course card and at the top of the course page.',
+                            'src' => null,
+                        ])
                     </div>
                     <div>
                         <label class="mb-1 block text-[11px] font-semibold text-white/50">Status</label>
                         <select name="status" class="field-select">
                             @foreach(['draft' => 'Draft', 'published' => 'Published', 'coming_soon' => 'Coming soon'] as $v => $l)
-                                <option value="{{ $v }}" @selected(old('status', 'draft') === $v)>{{ $l }}</option>
+                                <option value="{{ $v }}" @selected(old('status', 'published') === $v)>{{ $l }}</option>
                             @endforeach
                         </select>
+                        <p class="mt-1 text-[11px] text-white/35">
+                            A published course appears in Courses &amp; Services. A draft stays hidden.
+                        </p>
                     </div>
                     <div class="flex items-end">
-                        <label class="flex items-center gap-2 text-sm">
+                        <label class="flex items-start gap-2 text-sm">
                             <input type="checkbox" name="is_featured" value="1" @checked(old('is_featured'))>
-                            Featured on home page
+                            <span>
+                                Featured on home page
+                                <span class="mt-0.5 block text-[11px] text-white/35">Puts this course first in the home page row.</span>
+                            </span>
                         </label>
                     </div>
                 </div>
@@ -284,13 +296,22 @@
                 <section class="admin-panel">
                     <div class="admin-panel-head"><h2 class="admin-panel-title">Thumbnail</h2></div>
                     <div class="admin-panel-body">
-                        @if($course->thumbnail)
-                            <img id="thumbnail-preview" src="{{ asset('storage/'.$course->thumbnail) }}" class="mb-3 aspect-video w-full rounded-lg object-cover" alt="Course thumbnail">
-                        @else
-                            <img id="thumbnail-preview" class="mb-3 hidden aspect-video w-full rounded-lg object-cover" alt="Course thumbnail">
-                        @endif
-                        <input type="file" data-course-field="thumbnail" accept="image/*" class="field !py-2 text-xs">
-                        <p class="mt-2 text-[11px] text-white/35">AVIF, JPG, PNG or WebP up to 4 MB. AVIF is converted to JPG automatically.</p>
+                        {{-- The thumbnail is uploaded on its own as soon as it is picked, so it
+                             does not have to wait for the rest of the course to be saved. The
+                             editor script posts it to the course API. --}}
+                        @php
+                            $thumb = $course->thumbnail ? uploaded_image($course->thumbnail) : null;
+                        @endphp
+                        @include('partials.image-upload', [
+                            'name' => 'thumbnail',
+                            'label' => 'Course thumbnail',
+                            'hint' => 'Shown on the course card and at the top of the course page.',
+                            'src' => $thumb,
+                            'data-course-field' => 'thumbnail',
+                        ])
+                        <p class="mt-2 text-[11px] text-white/35">
+                            Picking a file uploads it straight away. Every upload is stored as AVIF, with a WebP and a JPG copy for older browsers.
+                        </p>
                     </div>
                 </section>
 

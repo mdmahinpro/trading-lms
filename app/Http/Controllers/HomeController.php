@@ -12,7 +12,11 @@ class HomeController extends Controller
 {
     public function index()
     {
-        $courses = Course::published()->orderBy('position')->get();
+        // The home page leads with the courses the owner ticked as
+        // featured. The flag was stored and shown in the form but never
+        // read by any query, so a new course never appeared here unless
+        // it happened to be one of the first three by position.
+        $courses = Course::featured()->get();
         $testimonials = Testimonial::where('published', true)->orderBy('position')->take(6)->get();
         $faqs = Faq::where('published', true)->orderBy('position')->get();
 
