@@ -200,16 +200,22 @@ NGINX
     fi
 
     # The configuration is checked before it is used, so a mistake here
-    # cannot take the site down.
+    # cannot take the site down. The output is written to a file and read
+    # afterwards, rather than piped: a pipe that is closed early makes the
+    # whole command look like it failed.
     log "checking the nginx configuration"
-    if ! nginx -t 2>&1 | tee /tmp/tii-nginx-test.log | grep -q "syntax is ok"; then
+    NGINX_TEST_LOG="/tmp/tii-nginx-test.log"
+    if ! nginx -t > "$NGINX_TEST_LOG" 2>&1; then
         log "the nginx configuration is not valid — not reloading"
-        cat /tmp/tii-nginx-test.log >&2
+        cat "$NGINX_TEST_LOG" >&2
         fail "the nginx configuration did not pass the check"
     fi
+    log "the nginx configuration is valid"
 
     log "reloading nginx"
-    systemctl reload nginx || fail "nginx could not be reloaded"
+    if ! systemctl reload nginx; then
+        fail "nginx could not be reloaded"
+    fi
 
     log "the compression is on"
     exit 0
