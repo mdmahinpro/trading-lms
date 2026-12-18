@@ -155,13 +155,36 @@ $secrets = @{
 
 foreach ($name in $secrets.Keys) {
     $value = $secrets[$name]
-    # The value is passed on the standard input, so it never appears in the
-    # shell history or in the list of running processes.
-    $value | & $gh secret set $name --repo $repo
-    if ($LASTEXITCODE -ne 0) {
-        Write-Host "Could not set $name." -ForegroundColor Red
-        exit 1
+
+    # Windows PowerShell writes a byte-order mark in front of anything it
+    # pipes to a program, so the value would arrive as "\uFEFF" followed by
+    # the real text. The secret then holds the mark as part of its value and
+    # the deployment fails with a hostname like
+    # "Could not resolve hostname \357\273\277191.215.51.187".
+    #
+    # The mark is stripped here, and the value is written to a file without
+    # one and fed in from that, so what GitHub stores is exactly the text.
+    $value = $value.TrimStart([char]0xFEFF).TrimEnd()
+
+    $tempFile = Join-Path $env:TEMP ("tii-secret-" + $name)
+    [System.IO.File]::WriteAllText($tempFile, $value, (New-Object System.Text.UTF8Encoding($false)))
+
+    try {
+        # The value is passed on the standard input, so it never appears in
+        # the shell history or in the list of running processes.
+        $process = Start-Process -FilePath $gh `
+            -ArgumentList @("secret", "set", $name, "--repo", $repo) `
+            -RedirectStandardInput $tempFile `
+            -NoNewWindow -Wait -PassThru
+
+        if ($process.ExitCode -ne 0) {
+            Write-Host "Could not set $name." -ForegroundColor Red
+            exit 1
+        }
+    } finally {
+        Remove-Item $tempFile -Force -ErrorAction SilentlyContinue
     }
+
     Write-Host "  set $name" -ForegroundColor Green
 }
 
