@@ -92,6 +92,19 @@ else
     as_web_user() { "$@"; }
 fi
 
+# --- Shared resources -----------------------------------------------------
+# The .env is shared; the storage directory is shared so uploaded files and
+# generated certificates survive a release.
+#
+# The link to the shared .env is made *before* the dependencies are installed.
+# Composer runs `artisan package:discover` at the end of the install, and that
+# command boots the framework. With no .env present, the framework falls back
+# to its built-in defaults, where the database is a SQLite file inside the
+# release. That file does not exist, so package:discover dies and the whole
+# install fails. Linking the real .env first means the framework reads the
+# MySQL settings the server actually uses.
+ln -sf "$SHARED_DIR/.env" .env
+
 # --- Dependencies ---------------------------------------------------------
 log "installing composer dependencies"
 as_web_user composer install --no-dev --optimize-autoloader --no-interaction --no-progress \
@@ -102,11 +115,6 @@ as_web_user npm ci --no-audit --no-fund || fail "npm ci failed"
 
 log "building front-end assets"
 as_web_user npm run build || fail "npm run build failed"
-
-# --- Shared resources -----------------------------------------------------
-# The .env is shared; the storage directory is shared so uploaded files and
-# generated certificates survive a release.
-ln -sf "$SHARED_DIR/.env" .env
 
 # The shared storage tree holds uploaded files, generated certificates and the
 # framework's own scratch directories. It is created once and reused by every
