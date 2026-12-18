@@ -149,9 +149,9 @@ if [ "${1:-}" = "reload" ]; then
     exit 0
 fi
 
-# --- Nginx compression ------------------------------------------------------
+# --- Nginx tuning ------------------------------------------------------------
 # Turn on the compression of the stylesheet, the script bundle and the other
-# text files.
+# text files, and serve the site over HTTP/2.
 #
 #   sudo /var/www/shared/deploy.sh nginx
 #
@@ -193,6 +193,36 @@ gzip_types
     font/woff2
     image/svg+xml;
 NGINX
+
+    # HTTP/2 lets the browser ask for the stylesheet, the script bundle and
+    # the images over one connection instead of opening a new one for each.
+    # On a page with a dozen assets that is the difference between one round
+    # trip and twelve.
+    #
+    # The certificate is installed by Certbot, which rewrites the "listen"
+    # lines of the site configuration when it adds the certificate. The
+    # rewrite does not turn on HTTP/2, so the site ends up on HTTP/1.1 and
+    # the browser opens a connection per asset.
+    #
+    # The flag is set on the site configuration itself, inside the server
+    # block that already owns the socket. A second server block listening on
+    # the same port and address is refused by nginx, and the file that
+    # Certbot writes is rewritten when the certificate is renewed, so
+    # anything added to it by hand is lost.
+    log "turning on HTTP/2"
+    SITE_CONF="/etc/nginx/sites-available/trustincomeidea"
+    rm -f /etc/nginx/conf.d/tii-http2.conf
+    if [ -f "$SITE_CONF" ]; then
+        if ! grep -q 'http2 on;' "$SITE_CONF"; then
+            # "http2 on;" goes inside the server block, above the listen
+            # lines that Certbot wrote.
+            sed -i '0,/^\([[:space:]]*\)server {/s//\1server {\n\1    http2 on;/' "$SITE_CONF"
+        fi
+        log "HTTP/2 is on for the site"
+    else
+        fail "the site configuration is missing: $SITE_CONF"
+    fi
+
 
     # The stock configuration already includes /etc/nginx/conf.d/*.conf, so
     # the file above is picked up on its own. Adding an include for it as

@@ -672,6 +672,33 @@ NGINX
 ln -sf /etc/nginx/sites-available/trustincomeidea /etc/nginx/sites-enabled/trustincomeidea
 rm -f /etc/nginx/sites-enabled/default
 
+# --- HTTP/2 ------------------------------------------------------------------
+# The certificate is issued after the code is on the server, with:
+#
+#   certbot --nginx -d DOMAIN -d www.DOMAIN
+#
+# Certbot rewrites the "listen" lines of the site configuration when it adds
+# the certificate, and it does not turn on HTTP/2. The site would then serve
+# over HTTP/1.1, where the browser opens a separate connection for every
+# asset — the stylesheet, the script bundle, the fonts and the images each
+# cost a round trip.
+#
+# The flag is set inside the server block that owns the socket. A second
+# server block listening on the same port and address is refused by nginx,
+# so the setting cannot live in a file of its own.
+#
+# Because Certbot rewrites this file when the certificate is issued and again
+# when it is renewed, the flag is applied again afterwards. The helper below
+# is called from the deploy script as well.
+enable_http2() {
+    local site_conf="/etc/nginx/sites-available/trustincomeidea"
+    [ -f "$site_conf" ] || return 0
+    grep -q 'http2 on;' "$site_conf" && return 0
+    sed -i '0,/^\([[:space:]]*\)server {/s//\1server {\n\1    http2 on;/' "$site_conf"
+}
+
+enable_http2
+
 # --- Compression ------------------------------------------------------------
 # The stock nginx configuration leaves gzip_types commented out, so only the
 # HTML is compressed. The stylesheet and the script bundle are then sent
@@ -911,6 +938,9 @@ echo
 echo "  4. Once the code is on the server, the HTTPS certificate is issued"
 echo "     with:"
 echo "       certbot --nginx -d ${SITE_DOMAIN} -d www.${SITE_DOMAIN}"
+echo "     Certbot rewrites the site configuration when it adds the"
+echo "     certificate, so turn HTTP/2 back on afterwards with:"
+echo "       sudo /var/www/shared/deploy.sh nginx"
 echo
 if [ -n "$GENERATED_DB_PASSWORD" ]; then
     echo "${YELLOW}${BOLD}  The database password was generated for you.${RESET}"
