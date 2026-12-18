@@ -244,8 +244,16 @@ if command -v curl >/dev/null; then
     if [ "$CODE" != "200" ]; then
         log "health check returned $CODE — rolling back to the previous release"
         if [ -n "$PREVIOUS_RELEASE" ] && [ -d "$PREVIOUS_RELEASE" ] && [ "$PREVIOUS_RELEASE" != "$TARGET" ]; then
+            # The link is made beside the old one and moved into place, the
+            # same way the activation does it. A plain `ln -s` onto a link
+            # that points at a folder creates the new link *inside* that
+            # folder instead of replacing it, which leaves the site pointing
+            # at the failed release and litters the old one with stray
+            # links.
+            rm -f "$APP_DIR.new"
+            ln -s "$PREVIOUS_RELEASE" "$APP_DIR.new"
             rm -f "$APP_DIR"
-            ln -s "$PREVIOUS_RELEASE" "$APP_DIR"
+            mv -Tf "$APP_DIR.new" "$APP_DIR"
             log "rolled back to $PREVIOUS_RELEASE"
             # Put the old code's caches back in place and restart the workers
             # on it, so the rollback is complete and not half-applied.
