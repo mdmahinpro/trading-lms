@@ -683,9 +683,9 @@ rm -f /etc/nginx/sites-enabled/default
 # asset — the stylesheet, the script bundle, the fonts and the images each
 # cost a round trip.
 #
-# The flag is set inside the server block that owns the socket. A second
-# server block listening on the same port and address is refused by nginx,
-# so the setting cannot live in a file of its own.
+# The flag goes on the listen line itself. The standalone "http2 on;"
+# directive only exists from nginx 1.25.1, and the stock nginx on Ubuntu
+# is older than that, so it is rejected as an unknown directive.
 #
 # Because Certbot rewrites this file when the certificate is issued and again
 # when it is renewed, the flag is applied again afterwards. The helper below
@@ -693,8 +693,12 @@ rm -f /etc/nginx/sites-enabled/default
 enable_http2() {
     local site_conf="/etc/nginx/sites-available/trustincomeidea"
     [ -f "$site_conf" ] || return 0
-    grep -q 'http2 on;' "$site_conf" && return 0
-    sed -i '0,/^\([[:space:]]*\)server {/s//\1server {\n\1    http2 on;/' "$site_conf"
+    # A line left by an earlier run has to go, or nginx refuses to start.
+    sed -i '/^[[:space:]]*http2 on;[[:space:]]*$/d' "$site_conf"
+    grep -qE 'listen .*443.*http2' "$site_conf" && return 0
+    # Only the lines that listen on 443 are touched, and a line that
+    # already carries the flag is left alone.
+    sed -i -E '/^[[:space:]]*listen[[:space:]].*\b443\b.*\bhttp2\b/! s@^([[:space:]]*listen[[:space:]].*\b443\b[^;]*)[[:space:]]*;@\1 http2;@' "$site_conf"
 }
 
 enable_http2

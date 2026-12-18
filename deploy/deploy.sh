@@ -204,19 +204,26 @@ NGINX
     # rewrite does not turn on HTTP/2, so the site ends up on HTTP/1.1 and
     # the browser opens a connection per asset.
     #
-    # The flag is set on the site configuration itself, inside the server
-    # block that already owns the socket. A second server block listening on
-    # the same port and address is refused by nginx, and the file that
-    # Certbot writes is rewritten when the certificate is renewed, so
-    # anything added to it by hand is lost.
+    # The flag goes on the listen line itself. The standalone "http2 on;"
+    # directive only exists from nginx 1.25.1, and the stock nginx on
+    # Ubuntu is older than that, so it is rejected as an unknown directive.
+    #
+    # The site configuration is edited in place rather than replaced with a
+    # second server block: two blocks listening on the same port and address
+    # are refused by nginx, and the file that Certbot rewrites on every
+    # renewal is not a safe place to keep a setting.
     log "turning on HTTP/2"
     SITE_CONF="/etc/nginx/sites-available/trustincomeidea"
     rm -f /etc/nginx/conf.d/tii-http2.conf
     if [ -f "$SITE_CONF" ]; then
-        if ! grep -q 'http2 on;' "$SITE_CONF"; then
-            # "http2 on;" goes inside the server block, above the listen
-            # lines that Certbot wrote.
-            sed -i '0,/^\([[:space:]]*\)server {/s//\1server {\n\1    http2 on;/' "$SITE_CONF"
+        # The "http2 on;" line from an earlier run of this script has to
+        # go, or nginx refuses to start with an unknown directive.
+        sed -i '/^[[:space:]]*http2 on;[[:space:]]*$/d' "$SITE_CONF"
+        if ! grep -qE 'listen .*443.*http2' "$SITE_CONF"; then
+            # Only the lines that listen on 443 are touched, and a line
+            # that already carries the flag is left alone so the change
+            # can be applied again without piling the flag up.
+            sed -i -E '/^[[:space:]]*listen[[:space:]].*\b443\b.*\bhttp2\b/! s@^([[:space:]]*listen[[:space:]].*\b443\b[^;]*)[[:space:]]*;@\1 http2;@' "$SITE_CONF"
         fi
         log "HTTP/2 is on for the site"
     else
