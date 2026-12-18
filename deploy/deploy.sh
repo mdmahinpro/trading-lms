@@ -167,8 +167,10 @@ if [ "${1:-}" = "nginx" ]; then
     export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH"
     log "turning on the compression of the text files"
 
+    # The stock configuration already turns gzip on, so this file only sets
+    # the things it leaves alone. Repeating "gzip on;" here would be a
+    # duplicate directive and nginx would refuse to start.
     cat > /etc/nginx/conf.d/tii-compression.conf <<'NGINX'
-gzip on;
 gzip_vary on;
 gzip_proxied any;
 gzip_comp_level 6;

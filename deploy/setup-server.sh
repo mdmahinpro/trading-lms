@@ -681,8 +681,10 @@ rm -f /etc/nginx/sites-enabled/default
 # The settings go into a separate file that is included from nginx.conf, so
 # the main configuration is not rewritten and an upgrade that replaces it
 # does not undo this.
+# The stock configuration already turns gzip on, so this file only sets the
+# things it leaves alone. Repeating "gzip on;" here would be a duplicate
+# directive and nginx would refuse to start.
 cat > /etc/nginx/conf.d/tii-compression.conf <<NGINX
-gzip on;
 gzip_vary on;
 gzip_proxied any;
 gzip_comp_level 6;
@@ -699,7 +701,6 @@ gzip_types
     application/xml+rss
     application/rss+xml
     application/font-woff
-    application/vnd.ms-fontobject
     font/ttf
     font/otf
     font/woff
