@@ -92,6 +92,19 @@ else
     as_web_user() { "$@"; }
 fi
 
+# --- Build caches ----------------------------------------------------------
+# Composer and npm both keep a cache under the home directory of whoever runs
+# them. The build user has no home of its own that it may write to, so the
+# tools fall back to /var/www, which belongs to root — and then they fail with
+# "Cannot create cache directory" or "EACCES: mkdir /var/www/.npm".
+#
+# The caches are therefore pointed at a folder that the build user owns. It
+# lives outside the release, so the same packages are not downloaded again on
+# every deployment, and it is created here in case it does not exist yet.
+BUILD_CACHE="$SHARED_DIR/build-cache"
+mkdir -p "$BUILD_CACHE/npm" "$BUILD_CACHE/composer"
+chown -R "$DEPLOY_USER":"$DEPLOY_USER" "$BUILD_CACHE"
+
 # --- Shared resources -----------------------------------------------------
 # The .env is shared; the storage directory is shared so uploaded files and
 # generated certificates survive a release.
@@ -107,14 +120,17 @@ ln -sf "$SHARED_DIR/.env" .env
 
 # --- Dependencies ---------------------------------------------------------
 log "installing composer dependencies"
-as_web_user composer install --no-dev --optimize-autoloader --no-interaction --no-progress \
+as_web_user env HOME="$BUILD_CACHE" COMPOSER_CACHE_DIR="$BUILD_CACHE/composer" \
+    composer install --no-dev --optimize-autoloader --no-interaction --no-progress \
     || fail "composer install failed"
 
 log "installing npm dependencies"
-as_web_user npm ci --no-audit --no-fund || fail "npm ci failed"
+as_web_user env HOME="$BUILD_CACHE" npm_config_cache="$BUILD_CACHE/npm" \
+    npm ci --no-audit --no-fund || fail "npm ci failed"
 
 log "building front-end assets"
-as_web_user npm run build || fail "npm run build failed"
+as_web_user env HOME="$BUILD_CACHE" npm_config_cache="$BUILD_CACHE/npm" \
+    npm run build || fail "npm run build failed"
 
 # The shared storage tree holds uploaded files, generated certificates and the
 # framework's own scratch directories. It is created once and reused by every
