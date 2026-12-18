@@ -532,7 +532,19 @@ step "Creating the database"
 # The database password must never be empty. One is generated here so the
 # server is safe even when the person running this script does not supply
 # one, and it is printed at the end so it can be recorded.
+#
+# If the shared environment file already exists, the password in it is the
+# one the site will use, so that same password is applied to the database
+# user here. Without this, running the setup script a second time would
+# give the database account a brand new password while the site kept using
+# the old one, and every request would fail with "Access denied for user".
 GENERATED_DB_PASSWORD=""
+if [ -z "$DB_PASSWORD" ] && [ -f "${SHARED_DIR}/.env" ]; then
+    EXISTING_DB_PASSWORD="$(grep -E '^DB_PASSWORD=' "${SHARED_DIR}/.env" | head -1 | cut -d= -f2-)"
+    if [ -n "$EXISTING_DB_PASSWORD" ]; then
+        DB_PASSWORD="$EXISTING_DB_PASSWORD"
+    fi
+fi
 if [ -z "$DB_PASSWORD" ]; then
     DB_PASSWORD="$(head -c 18 /dev/urandom | base64 | tr -d '/+=' | head -c 24)"
     GENERATED_DB_PASSWORD="$DB_PASSWORD"
