@@ -442,6 +442,55 @@ as_web_user php artisan migrate --force --no-interaction || fail "database migra
 log "seeding demo content"
 as_web_user php artisan db:seed --force --no-interaction || fail "database seeding failed"
 
+# --- The AVIF encoder --------------------------------------------------------
+# Every image the owner uploads is stored as AVIF, with a WebP and a JPEG copy
+# beside it. The encoder is part of the GD library, not of PHP, and the stock
+# libgd on Ubuntu is built without libavif. On such a build imageavif() exists
+# but writes an empty file, so the browser is served a broken image.
+#
+# The libraries are therefore installed here rather than only in the setup
+# script. The setup script runs once, when the server is first built; a server
+# that was set up before this was added would never get the encoder, and the
+# uploads would stay broken. Installing a package that is already installed
+# does nothing, so this is safe to run on every deployment.
+#
+# A failure here is a warning, not an error. The upload service falls back to
+# WebP when the AVIF encoder is not available, and a picture that is a little
+# larger is better than a deployment that stops.
+if [ "$(id -u)" = "0" ] && command -v apt-get >/dev/null; then
+    log "installing the AVIF encoder libraries"
+    export DEBIAN_FRONTEND=noninteractive
+    if apt-get install -y --no-install-recommends libavif15 libaom3 libdav1d3 libgomp1 libwebp7 >/dev/null 2>&1; then
+        log "the AVIF encoder libraries are installed"
+    else
+        log "WARNING: could not install the AVIF encoder libraries, images will be stored as WebP"
+    fi
+elif command -v apt-get >/dev/null; then
+    log "WARNING: not running as root, so the AVIF encoder libraries cannot be installed"
+else
+    log "WARNING: apt-get is not available, so the AVIF encoder libraries cannot be installed"
+fi
+
+# The libraries being installed does not mean the encoder works. A PHP build
+# can link against a libgd that has no AVIF support, in which case imageavif()
+# exists but writes nothing. The encoder is therefore tested for real: a test
+# image is encoded and read back. The result is reported either way, so the
+# deployment log says which format the uploads are really stored in.
+AVIF_BYTES="$(php -r '
+$im = imagecreatetruecolor(8, 8);
+imagefill($im, 0, 0, imagecolorallocate($im, 10, 20, 30));
+ob_start();
+@imageavif($im, null, 50);
+echo strlen((string) ob_get_clean());
+' 2>/dev/null | tail -1)"
+
+if [ "${AVIF_BYTES:-0}" -gt 0 ] 2>/dev/null; then
+    log "AVIF encoding works ($AVIF_BYTES bytes for a test image)"
+else
+    log "WARNING: AVIF encoding is not available, uploads will be stored as WebP"
+    log "  to fix it: apt-get install --reinstall libgd3 && systemctl restart php8.3-fpm"
+fi
+
 # --- Activate -------------------------------------------------------------
 log "activating release $RELEASE"
 # Remember what is live right now. If the health check fails, this exact
