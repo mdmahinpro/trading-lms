@@ -281,6 +281,60 @@ export function initCourseEditor() {
 
         e.preventDefault();
 
+        // --- Save the whole course in one request ---
+        //
+        // Every field on the page autosaves on its own, but the admin wants
+        // one explicit action that commits the course as a whole. This
+        // collects all the course fields and sends them together, so a
+        // course is never left half-saved.
+        if (action === 'save-course') {
+            const body = {};
+
+            els('[data-course-field]', root).forEach((input) => {
+                const field = input.dataset.courseField;
+                if (!field) return;
+                // A file input is uploaded by its own change handler.
+                if (input.type === 'file') return;
+                body[field] = input.type === 'checkbox' ? input.checked : input.value;
+            });
+
+            // The playlist link lives in its own box rather than in the
+            // course fields, but it belongs to the course and must not be
+            // lost when the course is saved. The bullets textarea is sent
+            // as one-per-line text; the server splits it back into a list.
+            const playlistInput = document.getElementById('playlist-input');
+            if (playlistInput) {
+                body.playlist_id = playlistInput.value.trim();
+            }
+
+            // Price and status are required by the server. If a field is
+            // somehow missing from the page, fall back to the value the
+            // course already has so the save does not fail on a technicality.
+            if (body.price === '' || body.price === undefined) {
+                body.price = curriculum.price ?? 0;
+            }
+            if (!body.status) {
+                body.status = curriculum.status ?? 'draft';
+            }
+            // An empty position means "leave the order alone" — the server
+            // only accepts a number there, so the empty string is dropped.
+            if (body.position === '') {
+                delete body.position;
+            }
+
+            await withBusy(button, async () => {
+                try {
+                    const res = await api(urls.updateCourse, { method: 'PUT', body });
+                    applyCurriculum(res.course);
+                    flashSaved(button);
+                    toast(res.message || 'Course saved.', 'ok');
+                } catch (err) {
+                    toast(err.message, 'error');
+                }
+            });
+            return;
+        }
+
         // --- Module actions ---
         if (action === 'save-module') {
             const moduleId = moduleEl?.dataset.moduleId;
@@ -410,10 +464,20 @@ export function initCourseEditor() {
                     });
                     applyCurriculum(res.course);
                     if (status) {
-                        status.textContent = res.message;
+                        status.textContent = res.message + ' — the lessons are ready. Use "Save course" to commit the course.';
                         status.className = 'mt-2 text-[11px] text-emerald-300';
                     }
                     toast(res.message || 'Playlist imported.', 'ok');
+                    // Point the admin at the one button that commits the
+                    // course, so the import is never left half-finished.
+                    flashSaved(button);
+                    const saveBtn = el('[data-action="save-course"]');
+                    if (saveBtn) {
+                        saveBtn.classList.add('ring-2', 'ring-[var(--color-gold)]', 'ring-offset-2', 'ring-offset-[#0d1117]');
+                        setTimeout(() => {
+                            saveBtn.classList.remove('ring-2', 'ring-[var(--color-gold)]', 'ring-offset-2', 'ring-offset-[#0d1117]');
+                        }, 4000);
+                    }
                 } catch (err) {
                     if (status) {
                         status.textContent = err.message;

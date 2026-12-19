@@ -103,6 +103,158 @@ class LessonPlayerTest extends TestCase
         $this->assertStringContainsString('id="yt-cover-top"', $html);
     }
 
+    /**
+     * The lesson has to start playing on its own.
+     *
+     * Autoplay used to be switched off in the player parameters, so every
+     * student had to press play before anything happened.
+     */
+    public function test_the_video_autoplays(): void
+    {
+        [$user, $course, $lesson] = $this->enrolledStudent();
+
+        $html = $this->actingAs($user)
+            ->get(route('learn.lesson', [$course, $lesson]))
+            ->assertOk()
+            ->getContent();
+
+        preg_match('/playerVars:\s*\{(.*?)\n\s*\}/s', $html, $m);
+        $this->assertNotEmpty($m, 'The playerVars block should be present.');
+
+        $this->assertMatchesRegularExpression(
+            '/autoplay:\s*1/',
+            $m[1],
+            'Autoplay must be switched on so the lesson starts by itself.'
+        );
+
+        // A browser refuses to autoplay audible media, so the embed has to
+        // start muted. The sound is restored once playback has begun.
+        $this->assertMatchesRegularExpression(
+            '/mute:\s*1/',
+            $m[1],
+            'The embed must start muted, otherwise the browser blocks autoplay.'
+        );
+
+        // The player is also asked to start explicitly, for the browsers
+        // that ignore the autoplay parameter.
+        $this->assertStringContainsString(
+            'player.playVideo()',
+            $html,
+            'The player should be asked to start once it is ready.'
+        );
+    }
+
+    /**
+     * The sound comes back after playback has started.
+     *
+     * Starting muted is a browser requirement, not a choice, so the
+     * student's own volume has to be restored when the video plays.
+     */
+    public function test_the_sound_is_restored_once_the_video_plays(): void
+    {
+        [$user, $course, $lesson] = $this->enrolledStudent();
+
+        $html = $this->actingAs($user)
+            ->get(route('learn.lesson', [$course, $lesson]))
+            ->assertOk()
+            ->getContent();
+
+        // The volume is put back when the player reports that it is playing.
+        $this->assertMatchesRegularExpression(
+            '/if\s*\(playing\)\s*applyVolume\(false\)/',
+            $html,
+            'The saved volume should be restored when playback starts.'
+        );
+
+        // applyVolume un-mutes whenever the level is above zero.
+        $this->assertStringContainsString(
+            'player.unMute()',
+            $html,
+            'The player should be un-muted once the video plays.'
+        );
+    }
+
+    /**
+     * A playback failure must say what actually went wrong.
+     *
+     * Every YouTube error used to raise the same "the video could not load"
+     * box, so a video whose owner forbids embedding looked exactly like a
+     * broken connection.
+     */
+    public function test_playback_errors_are_reported_with_their_own_message(): void
+    {
+        [$user, $course, $lesson] = $this->enrolledStudent();
+
+        $html = $this->actingAs($user)
+            ->get(route('learn.lesson', [$course, $lesson]))
+            ->assertOk()
+            ->getContent();
+
+        // The error handler receives the code from the player.
+        $this->assertStringContainsString(
+            'onError: (e) => showPlayerError(e && e.data)',
+            $html,
+            'The player error code should be passed to the error handler.'
+        );
+
+        // A video that may not be embedded (101/150) needs its own wording.
+        $this->assertMatchesRegularExpression(
+            '/101:\s*\'[^\']*does not allow[^\']*\'/',
+            $html,
+            'An embedding ban should have its own message.'
+        );
+
+        // A video that is gone (100) is different again.
+        $this->assertMatchesRegularExpression(
+            '/100:\s*\'[^\']*no longer available[^\']*\'/',
+            $html,
+            'A missing video should have its own message.'
+        );
+
+        // A configuration error (153) is not a connection problem.
+        $this->assertMatchesRegularExpression(
+            '/153:\s*\'[^\']*request was not accepted[^\']*\'/',
+            $html,
+            'A configuration error should have its own message.'
+        );
+
+        // The generic message stays as the fallback for an unknown code.
+        $this->assertStringContainsString(
+            'The video could not load. Check your connection, or use Mark as complete to continue.',
+            $html,
+            'The generic message should remain as the fallback.'
+        );
+    }
+
+    /**
+     * A slow download of the player API is not a broken video.
+     *
+     * The old check gave up after six seconds and showed the error box even
+     * though the player was about to work.
+     */
+    public function test_a_slow_player_api_download_is_not_reported_as_a_failure(): void
+    {
+        [$user, $course, $lesson] = $this->enrolledStudent();
+
+        $html = $this->actingAs($user)
+            ->get(route('learn.lesson', [$course, $lesson]))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertDoesNotMatchRegularExpression(
+            '/if\s*\(!window\.YT[^\)]*\)\s*\{?\s*if\s*\(errBox\)/',
+            $html,
+            'The error box must not be shown by a bare timeout.'
+        );
+
+        // The fallback waits long enough for a slow connection.
+        $this->assertMatchesRegularExpression(
+            '/if\s*\(!window\.YT\)\s*showPlayerError\(null\)/',
+            $html,
+            'A missing player API should still be reported.'
+        );
+    }
+
     public function test_email_is_watermarked_onto_the_player(): void
     {
         [$user, $course, $lesson] = $this->enrolledStudent();

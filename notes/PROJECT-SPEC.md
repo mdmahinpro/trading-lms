@@ -224,7 +224,8 @@ Suggested: OpenAI embeddings + small chat model, or Gemini free tier to start.
 - Unlisted is **not piracy-proof** (a video ID can be extracted). Paywall = login + enrollment gate.
 - For stronger protection later: Bunny Stream / Vimeo Pro (domain-restricted, signed URLs).
   Keep the player provider-agnostic.
-- Player: IFrame API, `controls=0`, `rel=0`, `modestbranding=1`, `youtube-nocookie`, custom controls.
+- Player: IFrame API, `controls=0`, `rel=0`, `youtube-nocookie`, custom controls.
+  Autoplay starts muted (`autoplay=1`, `mute=1`) and the volume is restored on `PLAYING`.
 
 ---
 

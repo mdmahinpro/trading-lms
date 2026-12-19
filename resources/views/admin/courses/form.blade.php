@@ -74,6 +74,13 @@
         <div class="flex items-center gap-3">
             <span id="autosave-hint" class="admin-saved-hint opacity-0">✓ Saved</span>
             @if($course->exists && $course->exists)
+                {{-- One button that saves the whole course at once: every
+                     field, the playlist ID and the publish settings. The
+                     individual fields still autosave, so this is the
+                     explicit "I am done" action rather than the only way
+                     to save. --}}
+                <button class="rounded-lg bg-[var(--color-gold)] px-4 py-1.5 text-[12px] font-semibold text-[#121212] transition hover:opacity-90"
+                        data-action="save-course" title="Save every change on this page">Save course</button>
                 <a href="{{ route('courses.show', $course) }}" target="_blank" class="rounded-lg border border-white/10 px-3 py-1.5 text-[12px] text-white/60 transition hover:border-white/25 hover:text-white">View page ↗</a>
             @endif
         </div>

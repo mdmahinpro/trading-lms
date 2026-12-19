@@ -30,10 +30,28 @@ What you get instead is our own control bar:
 > never claims a resolution that is not actually playing. True 480/720/1080
 > selection needs self-hosted HLS or a provider like Vimeo/Mux/Bunny.
 
+The lesson **starts playing on its own** — there is no press-play step. The embed
+starts muted (browsers refuse to autoplay audible media) and the student's own
+volume is restored the moment playback begins.
+
 Progress is tracked automatically: only genuine forward playback counts, and a
 lesson is marked **Completed** at ≥ 95 %. Nothing is stored if a student skips
 ahead. The lesson page also shows a **Watch progress** bar that resumes from the
 last saved percentage.
+
+### When a video will not play
+
+The message under the player says what actually went wrong, because
+"the video could not load" hid the reason:
+
+| Message | Cause |
+|---|---|
+| *This video is no longer available* | The video was deleted or made private (code 100) |
+| *The owner of this video does not allow it to be played here* | Embedding is switched off for that video (codes 101 / 150) |
+| *The video could not load because the request was not accepted* | The embed request was refused (code 153) |
+| *The video could not load. Check your connection…* | The player API itself did not arrive |
+
+"Mark as complete" always works, whatever the reason.
 
 ### Mark as complete (manual fallback)
 
@@ -67,6 +85,17 @@ No need to copy video IDs one by one.
 Every video in the playlist becomes a lesson automatically, in playlist order,
 with its title filled from YouTube. Re-running the import is safe: it updates
 titles and adds new videos without duplicating or deleting anything you edited.
+
+### Save the course
+
+The import fills the lessons straight away. The **Save course** button in the
+top bar then commits the whole course in one request — the title, price,
+publishing state, the playlist link and every other field. The individual
+fields still save themselves as you type, so the button is the explicit
+"everything is done" action rather than the only way to save.
+
+Right after an import the button is highlighted, so it is clear that this is
+the next step.
 
 Accepted inputs (all work):
 

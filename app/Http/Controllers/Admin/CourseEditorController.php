@@ -291,6 +291,7 @@ class CourseEditorController extends Controller
             'title' => $course->title,
             'slug' => $course->slug,
             'status' => $course->status,
+            'price' => $course->price,
             'playlist_id' => $course->playlist_id,
             'thumbnail' => $thumbnail['src'] ?? null,
             'thumbnail_base' => $thumbnail['base'] ?? null,

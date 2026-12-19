@@ -22,24 +22,11 @@ yarn-error.log
 /.vscode
 /.zed
 
-# Local embedded MariaDB (dev-only, huge, contains DB keys)
-/.devdb/data/
-/.devdb/logs/
-
-# Local demo files — env copies, logs and notes may contain credentials
-/.devdb/.env.*
-/.devdb/*.log
-/.devdb/*.err
-/.devdb/DEMO-NOTES.md
-/.devdb/*.mjs
-/.devdb/*.png
-/.devdb/*.txt
-/.devdb/*.php
-/.devdb/*.jpg
-/.devdb/*.jpeg
-/.devdb/*.json
-/.devdb/*.sh
-/.devdb/*.ps1
+# The whole local development folder. It holds the embedded MariaDB, the
+# env copies, the screenshots taken while checking a screen and a handful of
+# one-off scripts. None of it belongs in the repository, and the list of file
+# types used to grow every time a new kind of scratch file was dropped here.
+/.devdb/
 
 # Database exports — may contain real student data, never commit
 /notes/exports/

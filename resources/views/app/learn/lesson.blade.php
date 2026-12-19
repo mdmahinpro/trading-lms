@@ -193,7 +193,7 @@
 
         @if($lesson->youtube_video_id)
         <div id="player-error" class="mt-3 hidden rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
-            The video could not load. Check your connection, or use <b>Mark as complete</b> to continue.
+            <span data-player-error-text>The video could not load. Check your connection, or use <b>Mark as complete</b> to continue.</span>
         </div>
         @endif
 
@@ -296,6 +296,48 @@ if (!window.YT) {
     const PLAY   = 'M8 5v14l11-7z';
     const PAUSE  = 'M6 5h4v14H6zM14 5h4v14h-4z';
     const REPLAY = 'M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z';
+
+    // ---------- Player errors ----------
+    //
+    // The YouTube player reports failures with a numeric code. Showing the
+    // generic "could not load" box for every code hid the real reason: a
+    // video whose owner forbids embedding (101/150) needs a different fix
+    // from a broken request (150/153) or a video that simply is gone (100).
+    // The codes are translated into a sentence the student can act on.
+    const PLAYER_ERRORS = {
+        2: 'Invalid video ID. Please check the link for this lesson.',
+        5: 'The video could not be played in this browser. Try another browser, or use "Mark as complete" to continue.',
+        100: 'This video is no longer available. Please use "Mark as complete" to continue.',
+        101: 'The owner of this video does not allow it to be played here. Please use "Mark as complete" to continue.',
+        150: 'The owner of this video does not allow it to be played here. Please use "Mark as complete" to continue.',
+        153: 'The video could not load because the request was not accepted. Please use "Mark as complete" to continue.',
+    };
+
+    /**
+     * Show the error box with a message that matches the real failure.
+     * `code` is the YouTube error code, or null when the player API itself
+     * never arrived.
+     */
+    function showPlayerError(code) {
+        if (!errBox) return;
+
+        const message = (code !== null && code !== undefined && PLAYER_ERRORS[code])
+            ? PLAYER_ERRORS[code]
+            : 'The video could not load. Check your connection, or use Mark as complete to continue.';
+
+        // The box carries a fixed sentence in the markup; swap in the
+        // specific one so the student is told what actually went wrong.
+        const text = errBox.querySelector('[data-player-error-text]');
+        if (text) {
+            text.textContent = message;
+        } else {
+            errBox.innerHTML = '<div class="max-w-md text-center"><p class="text-sm font-semibold text-white/90">Playback error</p><p class="mt-1 text-xs text-white/60" data-player-error-text></p></div>';
+            const node = errBox.querySelector('[data-player-error-text]');
+            if (node) node.textContent = message;
+        }
+
+        errBox.classList.remove('hidden');
+    }
 
     // ---------- Watermark ----------
     // Fades the signed-in email in after a short delay so it identifies a
@@ -604,6 +646,10 @@ if (!window.YT) {
             player = new window.YT.Player('yt-frame', {
                 videoId: videoId,
                 // Serve the embed from the privacy-friendly no-cookie host.
+                // The iframe API script itself is only published on
+                // youtube.com, but the `host` option tells the player to
+                // build the embed frame against youtube-nocookie.com, so
+                // the visitor is not tracked by YouTube cookies.
                 host: 'https://www.youtube-nocookie.com',
                 // Exposed so the player can be inspected and driven from the
                 // console (and by automated end-of-video checks).
@@ -615,13 +661,17 @@ if (!window.YT) {
                     // the logo is suppressed with the overlay in app.css.
                     controls: 0, rel: 0, iv_load_policy: 3,
                     disablekb: 1, playsinline: 1, fs: 0,
-                    cc_load_policy: 0, autoplay: 0, mute: 0,
+                    cc_load_policy: 0,
+                    // Autoplay has to start muted. Browsers refuse to autoplay
+                    // audible media, so an unmuted autoplay is silently dropped
+                    // and the lesson sits on a black frame with no error. The
+                    // sound is restored right after the player is ready.
+                    autoplay: 1, mute: 1,
                     enablejsapi: 1, widget_referrer: window.location.href,
                 },
                 events: {
                     onReady: () => {
                         dur.textContent = fmt(player.getDuration());
-                        applyVolume(false);
                         let q = [];
                         try { q = player.getAvailableQualityLevels ? player.getAvailableQualityLevels() : []; } catch (_) {}
                         populateQuality(q);
@@ -633,13 +683,29 @@ if (!window.YT) {
                             } catch (_) {}
                         }, 2500);
                         syncQuality();
+                        // Autoplay can still be refused by the browser even
+                        // when muted (a low-power mode, a data-saver, or the
+                        // student has "autoplay" switched off). Ask the
+                        // player to start anyway; if it refuses, the big
+                        // play button is already on screen.
+                        //
+                        // The player stays muted for this first call: the
+                        // browser only allows playback to begin while it is
+                        // muted, and the sound is restored once the player
+                        // actually reports that it is playing.
+                        try { player.mute(); player.playVideo(); } catch (_) {}
                     },
-                    onError: () => { if (errBox) errBox.classList.remove('hidden'); },
+                    onError: (e) => showPlayerError(e && e.data),
                     onStateChange: (e) => {
                         const YT = window.YT;
                         const playing = e.data === YT.PlayerState.PLAYING;
                         const buffering = e.data === YT.PlayerState.BUFFERING;
                         const ended = e.data === YT.PlayerState.ENDED;
+
+                        // Playback has started, so the browser's autoplay gate
+                        // is satisfied and the student's own volume can be
+                        // put back.
+                        if (playing) applyVolume(false);
 
                         playIcon.setAttribute('d', ended ? REPLAY : (playing ? PAUSE : PLAY));
                         if (bigIcon) bigIcon.setAttribute('d', ended ? REPLAY : PLAY);
@@ -686,7 +752,10 @@ if (!window.YT) {
                 },
             });
         } catch (e) {
-            if (errBox) errBox.classList.remove('hidden');
+            // The player could not even be constructed (a blocked API script,
+            // for example). Report it through the same path so the student
+            // gets a message instead of a silent black frame.
+            showPlayerError(null);
         }
     }
 
@@ -909,9 +978,13 @@ if (!window.YT) {
         }
     });
 
-    // Warn if the iframe API script fails to load at all.
+    // Warn if the iframe API script fails to load at all. This is only a
+    // fallback: the player itself reports a real failure through onError,
+    // and a slow API download must not be mistaken for a broken video.
     window.addEventListener('load', () => {
-        setTimeout(() => { if (!window.YT && errBox) errBox.classList.remove('hidden'); }, 6000);
+        setTimeout(() => {
+            if (!window.YT) showPlayerError(null);
+        }, 15000);
     });
 
     // Safety net: if the server already considers this lesson complete (e.g. the

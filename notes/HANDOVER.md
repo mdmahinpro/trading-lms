@@ -106,6 +106,16 @@ contains real student data.
   Guaranteed 480/720/1080 needs self-hosted HLS or Vimeo/Mux/Bunny.
 - Do **not** break: click shield, `watched` accumulation (forward playback only), the 95%
   auto-complete, or "Mark as complete".
+- **The video autoplays.** The embed starts muted (`autoplay: 1`, `mute: 1`) because
+  browsers block unmuted autoplay, and the student's own volume is restored in the
+  `onStateChange` handler when the player reports `PLAYING`. Turning autoplay off again
+  means every student has to press play.
+- **Player errors are specific.** `showPlayerError(code)` translates the YouTube error
+  code (100 / 101 / 150 / 153 / 2 / 5) into a sentence the student can act on. Do not
+  replace it with one blanket "could not load" box — that is what hid the real reason.
+  The `window.YT` fallback waits 15 s, not 6 s, so a slow download is not a failure.
+- The admin course editor has one **Save course** button that commits the whole course
+  (fields + playlist link) in a single request. The fields still autosave on their own.
 
 ---
 
