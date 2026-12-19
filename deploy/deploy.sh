@@ -470,24 +470,37 @@ if [ "$(id -u)" = "0" ] && command -v apt-get >/dev/null; then
     # that is compiled against them, and PHP is restarted so the extension
     # picks up the new library.
     #
-    # The output of apt is kept, because a failure here is silent otherwise
-    # and the reason it failed is the thing worth knowing.
+    # Every apt call here is written so it cannot stop the deployment. The
+    # script runs with "set -e", so a failing apt inside a command
+    # substitution would end the script with apt's own exit code and the
+    # release would never be activated. A missing encoder means the images
+    # are stored as WebP, which is worse than AVIF but far better than a
+    # deployment that does not happen.
+    #
+    # The reason a call failed is written to the log, because a failure that
+    # says nothing is the thing worth knowing about.
     #
     # The package list is refreshed first. A list that is out of date does
     # not know about a package that has just been published, and the install
     # then fails with "no such package" for a package that does exist.
     apt-get update >/dev/null 2>&1 || log "WARNING: the package list could not be refreshed"
 
-    APT_OUT="$(apt-get install -y --no-install-recommends libavif16 libaom3 libdav1d3 libgomp1 libwebp7 2>&1)"
-    if [ $? -ne 0 ]; then
+    APT_OUT=""
+    APT_RC=0
+    APT_OUT="$(apt-get install -y --no-install-recommends libavif16 libaom3 libdav1d3 libgomp1 libwebp7 2>&1)" || APT_RC=$?
+
+    if [ "$APT_RC" -ne 0 ]; then
         log "WARNING: could not install the AVIF encoder libraries, images will be stored as WebP"
         printf '%s\n' "$APT_OUT" | tail -6 | while IFS= read -r line; do log "  $line"; done
     else
         log "the AVIF encoder libraries are installed"
     fi
 
-    APT_OUT="$(apt-get install -y --only-upgrade libgd3 2>&1)"
-    if [ $? -ne 0 ]; then
+    APT_OUT=""
+    APT_RC=0
+    APT_OUT="$(apt-get install -y --only-upgrade libgd3 2>&1)" || APT_RC=$?
+
+    if [ "$APT_RC" -ne 0 ]; then
         log "WARNING: could not upgrade libgd3 to the build that has AVIF"
         printf '%s\n' "$APT_OUT" | tail -6 | while IFS= read -r line; do log "  $line"; done
     else
@@ -495,7 +508,7 @@ if [ "$(id -u)" = "0" ] && command -v apt-get >/dev/null; then
         # The PHP version is read from the running binary, because the
         # extension file is named after it and a wrong name would restart
         # nothing at all.
-        PHP_BIN_VERSION="$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;' 2>/dev/null)"
+        PHP_BIN_VERSION="$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;' 2>/dev/null || true)"
         if [ -n "$PHP_BIN_VERSION" ]; then
             systemctl restart "php${PHP_BIN_VERSION}-fpm" 2>/dev/null \
                 || log "WARNING: PHP-FPM could not be restarted, so the new library is not loaded yet"
