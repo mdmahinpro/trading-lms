@@ -72,6 +72,11 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::put('/settings', [Admin\SettingController::class, 'update'])->name('settings.update');
     Route::post('/settings/image', [Admin\SettingController::class, 'uploadImage'])->name('settings.image');
 
+    // YouTube — the video times, the API key, and the playlist import.
+    Route::get('/youtube', [Admin\YouTubeController::class, 'index'])->name('youtube.index');
+    Route::post('/youtube/key', [Admin\YouTubeController::class, 'saveKey'])->name('youtube.key');
+    Route::post('/youtube/backfill', [Admin\YouTubeController::class, 'backfill'])->name('youtube.backfill');
+
     // System Status — the plain-language health screen and the safe actions
     // a non-technical site owner can take (maintenance, backup, test email).
     Route::get('/system', [Admin\SystemStatusController::class, 'index'])->name('system.index');

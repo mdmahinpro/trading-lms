@@ -10,6 +10,7 @@
         ],
         'Learning' => [
             ['label' => 'Courses', 'route' => 'admin.courses.index', 'icon' => 'courses', 'match' => 'admin.courses.*'],
+            ['label' => 'YouTube', 'route' => 'admin.youtube.index', 'icon' => 'courses', 'match' => 'admin.youtube.*'],
             ['label' => 'Enrollments', 'route' => 'admin.enrollments.index', 'icon' => 'enrollments', 'match' => 'admin.enrollments.*', 'badge' => $adminCounts['pending_enrollments'] ?? null],
             ['label' => 'Users', 'route' => 'admin.users.index', 'icon' => 'users', 'match' => 'admin.users.*', 'badge' => $adminCounts['pending_users'] ?? null],
         ],

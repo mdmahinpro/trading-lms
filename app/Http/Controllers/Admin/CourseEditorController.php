@@ -280,12 +280,21 @@ class CourseEditorController extends Controller
 
         $modules = $course->modules->map(fn ($m) => $this->modulePayload($m))->values();
 
+        // The thumbnail is sent with the formats it was written in, so the
+        // editor can refresh its preview with the same <picture> the public
+        // page uses. Without it the preview kept showing the old image (or
+        // none) after an upload.
+        $thumbnail = $course->thumbnail ? uploaded_image($course->thumbnail) : null;
+
         return [
             'id' => $course->id,
             'title' => $course->title,
             'slug' => $course->slug,
             'status' => $course->status,
             'playlist_id' => $course->playlist_id,
+            'thumbnail' => $thumbnail['src'] ?? null,
+            'thumbnail_base' => $thumbnail['base'] ?? null,
+            'thumbnail_variants' => $thumbnail['variants'] ?? [],
             'modules' => $modules,
             'lesson_count' => $modules->sum(fn ($m) => count($m['lessons'])),
             'video_count' => $modules->sum(fn ($m) => count(array_filter($m['lessons'], fn ($l) => $l['youtube_video_id']))),

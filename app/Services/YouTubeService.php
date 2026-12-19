@@ -8,6 +8,19 @@ use Illuminate\Support\Facades\Http;
 
 class YouTubeService
 {
+    public function __construct(private ?VideoDurationResolver $durations = null) {}
+
+    /**
+     * The resolver that reads the length of a video.
+     *
+     * It is created lazily so the service can still be built by hand, the
+     * way the tests and the console commands do.
+     */
+    private function durations(): VideoDurationResolver
+    {
+        return $this->durations ??= app(VideoDurationResolver::class);
+    }
+
     /**
      * Turn whatever the admin pasted into a playlist ID.
      * Accepts a bare ID or any YouTube URL containing ?list= / &list=.
@@ -90,28 +103,14 @@ class YouTubeService
 
         // ---- 3) Durations ----
         //
-        // The Data API gives exact durations, but it needs a key and the key
-        // is often not configured. Without one the lessons were saved with
-        // no duration at all, which left the player with nothing to show in
-        // its time readout and left the progress heartbeat with nothing to
-        // measure the watch percentage against.
+        // The length of every video is read so the player has a time to
+        // show and the progress heartbeat has something to measure against.
         //
-        // The watch page carries the duration whether or not a key is
-        // configured, so it is used as the fallback. The API is tried first
-        // because it is one request for fifty videos and the watch page is
-        // one request per video.
-        $durations = [];
-        if ($key) {
-            $durations = $this->fetchDurations($key, array_column($items, 'video_id'));
-        }
-
-        if (count($durations) < count($items)) {
-            $missing = array_values(array_diff(
-                array_column($items, 'video_id'),
-                array_keys($durations)
-            ));
-            $durations = array_merge($durations, $this->fetchDurationsFromWatchPages($missing));
-        }
+        // The resolver tries the Data API first (it needs a key), then the
+        // watch page, then the innertube endpoint. The last one matters on
+        // a server address that YouTube answers with a bot check, where the
+        // watch page carries no length at all.
+        $durations = $this->durations()->forMany(array_column($items, 'video_id'));
 
         // ---- 4) Upsert into a module (create one if the course has none) ----
         $module = $course->modules()->orderBy('position')->first();
@@ -193,18 +192,11 @@ class YouTubeService
             // ignore
         }
 
-        // The Data API gives the duration when a key is configured. The
-        // watch page gives it when one is not, so the duration is never
-        // left empty.
-        if ($key = $this->apiKey()) {
-            $dur = $this->fetchDurations($key, [$id]);
-            $duration = $dur[$id] ?? null;
-        }
-
-        if ($duration === null) {
-            $dur = $this->fetchDurationsFromWatchPages([$id]);
-            $duration = $dur[$id] ?? null;
-        }
+        // The length is read through the resolver, which tries the Data
+        // API, then the watch page, then the innertube endpoint. The last
+        // one is what answers on a server address that YouTube refuses the
+        // watch page on.
+        $duration = $this->durations()->for($id);
 
         return ['video_id' => $id, 'title' => $title, 'duration_seconds' => $duration];
     }
@@ -214,9 +206,9 @@ class YouTubeService
     /**
      * The duration of one video, in seconds.
      *
-     * The Data API is used when a key is configured, because it is one
-     * request. The watch page is used otherwise, and also for the videos
-     * the API did not answer for.
+     * The resolver reads the length from the Data API when a key is
+     * configured, from the watch page when it answers, and from the
+     * innertube endpoint when it does not.
      *
      * Returns null when the duration cannot be read, rather than zero, so
      * the caller can tell "no time" from "a video that is zero seconds
@@ -224,23 +216,7 @@ class YouTubeService
      */
     public function durationFor(string $videoId): ?int
     {
-        $videoId = trim($videoId);
-
-        if ($videoId === '') {
-            return null;
-        }
-
-        if ($key = $this->apiKey()) {
-            $durations = $this->fetchDurations($key, [$videoId]);
-
-            if (isset($durations[$videoId]) && $durations[$videoId] > 0) {
-                return $durations[$videoId];
-            }
-        }
-
-        $durations = $this->fetchDurationsFromWatchPages([$videoId]);
-
-        return $durations[$videoId] ?? null;
+        return $this->durations()->for($videoId);
     }
 
     private function apiKey(): ?string
@@ -328,87 +304,6 @@ class YouTubeService
         } while ($pageToken);
 
         return [$items, null];
-    }
-
-    /** @return array<string,int> videoId => seconds */
-    private function fetchDurations(string $key, array $ids): array
-    {
-        $durations = [];
-        foreach (array_chunk($ids, 50) as $batch) {
-            try {
-                $res = Http::timeout(20)->get('https://www.googleapis.com/youtube/v3/videos', [
-                    'part' => 'contentDetails',
-                    'id' => implode(',', $batch),
-                    'key' => $key,
-                ]);
-                foreach ($res->json('items') ?? [] as $v) {
-                    $durations[$v['id']] = $this->iso8601ToSeconds($v['contentDetails']['duration'] ?? 'PT0S');
-                }
-            } catch (\Throwable) {
-                // Durations are optional.
-            }
-        }
-
-        return $durations;
-    }
-
-    /**
-     * Read the duration of each video from its watch page.
-     *
-     * The Data API needs a key, and a key is not always configured. The
-     * watch page carries the duration in the player response for every
-     * public and unlisted video, so the duration can be read without one.
-     *
-     * One request per video, so this is only used for the videos the API
-     * did not answer for.
-     *
-     * @return array<string,int> videoId => seconds
-     */
-    private function fetchDurationsFromWatchPages(array $ids): array
-    {
-        $durations = [];
-
-        foreach (array_slice($ids, 0, 100) as $id) {
-            try {
-                $res = Http::timeout(20)
-                    ->withHeaders([
-                        'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
-                            .'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36',
-                        'Accept-Language' => 'en-US,en;q=0.9',
-                    ])
-                    ->get('https://www.youtube.com/watch?v='.$id);
-
-                if (! $res->successful()) {
-                    continue;
-                }
-
-                $body = $res->body();
-
-                // The duration is published twice: once as whole seconds and
-                // once in milliseconds. The seconds value is the one to
-                // trust, so it is read first.
-                if (preg_match('/"lengthSeconds":"(\d+)"/', $body, $m)) {
-                    $seconds = (int) $m[1];
-                    if ($seconds > 0) {
-                        $durations[$id] = $seconds;
-
-                        continue;
-                    }
-                }
-
-                if (preg_match('/"approxDurationMs":"(\d+)"/', $body, $m)) {
-                    $seconds = (int) round(((int) $m[1]) / 1000);
-                    if ($seconds > 0) {
-                        $durations[$id] = $seconds;
-                    }
-                }
-            } catch (\Throwable) {
-                // A duration is a nice-to-have. One unreachable video does
-                // not stop the rest of the playlist from syncing.
-            }
-        }
-
-        return $durations;
     }
 
     private function apiError($res): string

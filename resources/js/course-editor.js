@@ -228,27 +228,37 @@ export function initCourseEditor() {
 
             // The upload field shows the current image in a <picture>, so
             // the sources are refreshed rather than a single <img>.
+            //
+            // The server sends the formats the image was written in, so the
+            // preview points at the same files the public page serves. The
+            // path used to be rebuilt from the file name, which produced a
+            // broken preview whenever the stored path was not what the code
+            // expected.
             const field = input.closest('[data-upload-field]');
             const holder = field?.querySelector('.upload-field-preview');
-            if (holder && res.course?.thumbnail) {
-                const base = `/storage/${res.course.thumbnail.replace(/\.[^.]+$/, '')}`;
+            const course = res.course;
+
+            if (holder && course?.thumbnail) {
                 const picture = holder.querySelector('picture') || document.createElement('picture');
                 picture.innerHTML = '';
 
+                const variants = course.thumbnail_variants ?? [];
+                const base = course.thumbnail_base;
+
+                for (const [ext, type] of [['avif', 'image/avif'], ['webp', 'image/webp']]) {
+                    if (!base || !variants.includes(ext)) continue;
+                    const source = document.createElement('source');
+                    source.type = type;
+                    source.srcset = `${base}.${ext}`;
+                    picture.appendChild(source);
+                }
+
                 const img = document.createElement('img');
-                img.src = `/storage/${res.course.thumbnail}`;
+                img.src = course.thumbnail;
                 img.alt = 'Course thumbnail';
                 img.className = 'upload-field-image';
+                picture.appendChild(img);
 
-                const avif = document.createElement('source');
-                avif.type = 'image/avif';
-                avif.srcset = `${base}.avif`;
-
-                const webp = document.createElement('source');
-                webp.type = 'image/webp';
-                webp.srcset = `${base}.webp`;
-
-                picture.append(avif, webp, img);
                 holder.replaceChildren(picture);
             }
             toast('Thumbnail updated.', 'ok');
