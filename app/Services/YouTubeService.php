@@ -211,6 +211,38 @@ class YouTubeService
 
     /* ------------------------------------------------------------------ */
 
+    /**
+     * The duration of one video, in seconds.
+     *
+     * The Data API is used when a key is configured, because it is one
+     * request. The watch page is used otherwise, and also for the videos
+     * the API did not answer for.
+     *
+     * Returns null when the duration cannot be read, rather than zero, so
+     * the caller can tell "no time" from "a video that is zero seconds
+     * long".
+     */
+    public function durationFor(string $videoId): ?int
+    {
+        $videoId = trim($videoId);
+
+        if ($videoId === '') {
+            return null;
+        }
+
+        if ($key = $this->apiKey()) {
+            $durations = $this->fetchDurations($key, [$videoId]);
+
+            if (isset($durations[$videoId]) && $durations[$videoId] > 0) {
+                return $durations[$videoId];
+            }
+        }
+
+        $durations = $this->fetchDurationsFromWatchPages([$videoId]);
+
+        return $durations[$videoId] ?? null;
+    }
+
     private function apiKey(): ?string
     {
         return config('services.youtube.key') ?: (setting('stats.youtube_api_key') ?: null);

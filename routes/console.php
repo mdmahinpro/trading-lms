@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Course;
+use App\Services\LessonDurationBackfill;
 use App\Services\YouTubeService;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Mail;
@@ -32,6 +33,21 @@ Artisan::command('youtube:sync {course? : Optional course slug}', function (YouT
 
     return self::SUCCESS;
 })->purpose('Sync lesson lists from YouTube unlisted playlists');
+
+Artisan::command('youtube:durations {--limit= : Stop after this many lessons}', function (LessonDurationBackfill $backfill) {
+    $limit = $this->option('limit');
+
+    $result = $backfill->run($limit ? (int) $limit : null);
+
+    $this->line("Scanned {$result['scanned']} lesson(s).");
+    $this->line("Filled {$result['filled']} duration(s).");
+
+    if ($result['failed'] > 0) {
+        $this->warn("{$result['failed']} lesson(s) had no readable duration and were left alone.");
+    }
+
+    return self::SUCCESS;
+})->purpose('Fill in the duration of the lessons that have a video but no time');
 
 Artisan::command('mail:check {--to= : Send a test message to this address instead of the configured support address}', function () {
     $mailer = config('mail.default');
