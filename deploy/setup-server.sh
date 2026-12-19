@@ -374,14 +374,31 @@ fi
 # file and the browser is served a broken image. The newer libgd from the PHP
 # repository is built with libavif, so it is installed and pinned here.
 #
+# The library package is libavif16 on Ubuntu 24.04. The older libavif15 was
+# the name on Ubuntu 22.04, and asking for a package that does not exist
+# makes the whole install fail.
+#
 # The check after the install writes a test image and reads it back. A
 # library that is present but cannot encode is worse than one that is
 # missing, because the upload appears to succeed and the image is broken.
-run_limited_sh 1800 "apt_quiet install libavif15 libaom3 libdav1d3 libgomp1 libjpeg-turbo8 libwebp7"
+run_limited_sh 1800 "apt_quiet install libavif16 libaom3 libdav1d3 libgomp1 libjpeg-turbo8 libwebp7"
 rc=$?
 if [ "$rc" != "0" ]; then
     apt_failure "Could not install the AVIF encoder libraries" "$rc" "$LAST_LOG"
 fi
+
+# The libraries alone are not enough. The GD library itself has to be the
+# build that is compiled against them, so libgd3 is upgraded from the PHP
+# repository after the encoder libraries are in place.
+run_limited_sh 1800 "apt_quiet install --only-upgrade libgd3"
+rc=$?
+if [ "$rc" != "0" ]; then
+    warn "Could not upgrade libgd3 to the build that has AVIF support"
+fi
+
+# The extension links against the library when it loads, so PHP is restarted
+# to pick up the new one.
+systemctl restart "php${PHP_VERSION}-fpm" 2>/dev/null || systemctl restart php8.3-fpm 2>/dev/null || true
 
 step "Checking the AVIF encoder"
 avif_check=$(php -r '

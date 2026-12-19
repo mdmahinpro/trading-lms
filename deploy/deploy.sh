@@ -472,10 +472,16 @@ if [ "$(id -u)" = "0" ] && command -v apt-get >/dev/null; then
     #
     # The output of apt is kept, because a failure here is silent otherwise
     # and the reason it failed is the thing worth knowing.
-    APT_OUT="$(apt-get install -y --no-install-recommends libavif15 libaom3 libdav1d3 libgomp1 libwebp7 2>&1)"
+    #
+    # The package list is refreshed first. A list that is out of date does
+    # not know about a package that has just been published, and the install
+    # then fails with "no such package" for a package that does exist.
+    apt-get update >/dev/null 2>&1 || log "WARNING: the package list could not be refreshed"
+
+    APT_OUT="$(apt-get install -y --no-install-recommends libavif16 libaom3 libdav1d3 libgomp1 libwebp7 2>&1)"
     if [ $? -ne 0 ]; then
         log "WARNING: could not install the AVIF encoder libraries, images will be stored as WebP"
-        echo "$APT_OUT" | tail -5 | while IFS= read -r line; do log "  $line"; done
+        printf '%s\n' "$APT_OUT" | tail -6 | while IFS= read -r line; do log "  $line"; done
     else
         log "the AVIF encoder libraries are installed"
     fi
@@ -483,7 +489,7 @@ if [ "$(id -u)" = "0" ] && command -v apt-get >/dev/null; then
     APT_OUT="$(apt-get install -y --only-upgrade libgd3 2>&1)"
     if [ $? -ne 0 ]; then
         log "WARNING: could not upgrade libgd3 to the build that has AVIF"
-        echo "$APT_OUT" | tail -5 | while IFS= read -r line; do log "  $line"; done
+        printf '%s\n' "$APT_OUT" | tail -6 | while IFS= read -r line; do log "  $line"; done
     else
         log "libgd3 is upgraded"
         # The PHP version is read from the running binary, because the
