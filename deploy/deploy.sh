@@ -448,6 +448,11 @@ as_web_user php artisan db:seed --force --no-interaction || fail "database seedi
 # libgd on Ubuntu is built without libavif. On such a build imageavif() exists
 # but writes an empty file, so the browser is served a broken image.
 #
+# The libgd from the PHP repository (the sury build) is compiled with libavif,
+# so libgd3 is upgraded to that version rather than only being given the
+# encoder libraries. Upgrading it is what actually makes imageavif() work;
+# the libraries on their own are not enough.
+#
 # The libraries are therefore installed here rather than only in the setup
 # script. The setup script runs once, when the server is first built; a server
 # that was set up before this was added would never get the encoder, and the
@@ -460,10 +465,37 @@ as_web_user php artisan db:seed --force --no-interaction || fail "database seedi
 if [ "$(id -u)" = "0" ] && command -v apt-get >/dev/null; then
     log "installing the AVIF encoder libraries"
     export DEBIAN_FRONTEND=noninteractive
-    if apt-get install -y --no-install-recommends libavif15 libaom3 libdav1d3 libgomp1 libwebp7 >/dev/null 2>&1; then
-        log "the AVIF encoder libraries are installed"
-    else
+
+    # The encoder libraries come first. libgd3 is then upgraded to the build
+    # that is compiled against them, and PHP is restarted so the extension
+    # picks up the new library.
+    #
+    # The output of apt is kept, because a failure here is silent otherwise
+    # and the reason it failed is the thing worth knowing.
+    APT_OUT="$(apt-get install -y --no-install-recommends libavif15 libaom3 libdav1d3 libgomp1 libwebp7 2>&1)"
+    if [ $? -ne 0 ]; then
         log "WARNING: could not install the AVIF encoder libraries, images will be stored as WebP"
+        echo "$APT_OUT" | tail -5 | while IFS= read -r line; do log "  $line"; done
+    else
+        log "the AVIF encoder libraries are installed"
+    fi
+
+    APT_OUT="$(apt-get install -y --only-upgrade libgd3 2>&1)"
+    if [ $? -ne 0 ]; then
+        log "WARNING: could not upgrade libgd3 to the build that has AVIF"
+        echo "$APT_OUT" | tail -5 | while IFS= read -r line; do log "  $line"; done
+    else
+        log "libgd3 is upgraded"
+        # The PHP version is read from the running binary, because the
+        # extension file is named after it and a wrong name would restart
+        # nothing at all.
+        PHP_BIN_VERSION="$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;' 2>/dev/null)"
+        if [ -n "$PHP_BIN_VERSION" ]; then
+            systemctl restart "php${PHP_BIN_VERSION}-fpm" 2>/dev/null \
+                || log "WARNING: PHP-FPM could not be restarted, so the new library is not loaded yet"
+        else
+            log "WARNING: the PHP version could not be read, so PHP-FPM was not restarted"
+        fi
     fi
 elif command -v apt-get >/dev/null; then
     log "WARNING: not running as root, so the AVIF encoder libraries cannot be installed"
