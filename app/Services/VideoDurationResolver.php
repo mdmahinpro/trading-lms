@@ -53,8 +53,18 @@ class VideoDurationResolver
             }
         }
 
-        return $this->fromWatchPage($videoId)
-            ?? $this->fromInnertube($videoId);
+        $seconds = $this->fromWatchPage($videoId);
+
+        if ($seconds) {
+            return $seconds;
+        }
+
+        // The innertube response publishes the length of the videos around
+        // the one that was asked for, so the video itself is looked up in
+        // the whole harvest rather than only in its own place.
+        $harvested = $this->fromInnertube($videoId);
+
+        return $harvested[$videoId] ?? null;
     }
 
     /**
@@ -104,11 +114,19 @@ class VideoDurationResolver
         // The innertube endpoint is the last resort. It is reached when the
         // watch page refuses the request, which is what happens on a server
         // address that YouTube does not trust.
+        //
+        // One request publishes the length of several videos: the videos
+        // around the one that was asked for are listed with their length.
+        // So every answer is kept, not just the one that was asked for, and
+        // a playlist of nine videos is read in far fewer than nine
+        // requests.
         foreach ($stillMissing as $id) {
-            $seconds = $this->fromInnertube($id);
+            $harvested = $this->fromInnertube($id);
 
-            if ($seconds) {
-                $found[$id] = $seconds;
+            foreach ($harvested as $harvestedId => $seconds) {
+                if (! isset($found[$harvestedId])) {
+                    $found[$harvestedId] = $seconds;
+                }
             }
         }
 
@@ -205,11 +223,14 @@ class VideoDurationResolver
      * service to the player endpoint, and it stays reachable on the server
      * addresses where the player endpoint answers with a bot check.
      *
-     * The response lists the video that was asked for together with the
-     * videos around it, and every one of them carries a "lengthText" such
-     * as "12:34". The video that was asked for is picked out by its id.
+     * The response lists the videos around the one that was asked for, and
+     * every one of them carries a "lengthText" such as "12:34". Those
+     * lengths are all returned, so a request for one video often answers
+     * for several of the videos in the same playlist.
+     *
+     * @return array<string,int> videoId => seconds
      */
-    private function fromInnertube(string $videoId): ?int
+    private function fromInnertube(string $videoId): array
     {
         try {
             $res = Http::timeout(self::TIMEOUT)
@@ -235,81 +256,68 @@ class VideoDurationResolver
                 ]);
 
             if (! $res->successful()) {
-                return null;
+                return [];
             }
 
-            $seconds = $this->lengthFromInnertube($res->body(), $videoId);
-
-            if ($seconds) {
-                return $seconds;
-            }
+            return $this->lengthsFromInnertube($res->body());
         } catch (\Throwable) {
             // Nothing else can be tried, so the length stays unknown.
         }
 
-        return null;
+        return [];
     }
 
     /**
-     * Find the length of one video inside an innertube response.
+     * Find every length inside an innertube response.
      *
      * The response is walked for objects that hold both a video id and a
-     * length, so the video that was asked for is matched rather than the
-     * first length that happens to be in the page.
+     * length. The video that was asked for is not always one of them, so
+     * every length that is published is kept.
+     *
+     * @return array<string,int> videoId => seconds
      */
-    private function lengthFromInnertube(string $body, string $videoId): ?int
+    private function lengthsFromInnertube(string $body): array
     {
         $decoded = json_decode($body, true);
 
         if (! is_array($decoded)) {
-            return null;
+            return [];
         }
 
-        $found = $this->walkForLength($decoded, $videoId);
-
-        return $found;
+        return $this->walkForLengths($decoded);
     }
 
     /**
-     * Walk a decoded innertube response for the length of one video.
+     * Walk a decoded innertube response for every length it publishes.
      *
      * @param  array<mixed>  $node
+     * @return array<string,int>
      */
-    private function walkForLength(array $node, string $videoId): ?int
+    private function walkForLengths(array $node): array
     {
+        $found = [];
+
         foreach ($node as $key => $value) {
-            // The video id can sit on its own, as a plain string, with the
-            // length in the object that holds it.
-            if ($key === 'videoId' && $value === $videoId) {
-                $seconds = $this->lengthTextToSeconds($this->lengthTextIn($node));
-
-                if ($seconds) {
-                    return $seconds;
-                }
-            }
-
             if (! is_array($value)) {
                 continue;
             }
 
             // The shape that carries both: a renderer with a video id and a
             // length next to it.
-            if (isset($value['videoId']) && $value['videoId'] === $videoId) {
+            if (isset($value['videoId']) && is_string($value['videoId'])) {
                 $seconds = $this->lengthTextToSeconds($this->lengthTextIn($value));
 
                 if ($seconds) {
-                    return $seconds;
+                    $found[$value['videoId']] ??= $seconds;
                 }
             }
 
-            $found = $this->walkForLength($value, $videoId);
-
-            if ($found) {
-                return $found;
+            foreach ($this->walkForLengths($value) as $id => $seconds) {
+                $found[$id] ??= $seconds;
             }
         }
 
-        return null;
+        return $found;
     }
 
     /**

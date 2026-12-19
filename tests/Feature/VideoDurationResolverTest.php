@@ -102,6 +102,43 @@ class VideoDurationResolverTest extends TestCase
         $this->assertSame(754, (new VideoDurationResolver())->for('aqz-KE-bpKQ'));
     }
 
+    public function test_one_innertube_request_answers_for_several_videos(): void
+    {
+        config(['services.youtube.key' => null]);
+
+        // The response publishes the length of the videos around the one
+        // that was asked for, so one request answers for several of the
+        // videos in a playlist.
+        Http::fake([
+            'www.youtube.com/watch*' => Http::response('<html>Sign in to confirm you\'re not a bot</html>'),
+            'www.youtube.com/youtubei/v1/next' => Http::response(json_encode([
+                'playerOverlays' => [
+                    'playerOverlayRenderer' => [
+                        'endScreen' => [
+                            'watchNextEndScreenRenderer' => [
+                                'results' => [
+                                    ['endScreenVideoRenderer' => [
+                                        'videoId' => 'aaaaaaaaaaa',
+                                        'lengthText' => ['simpleText' => '2:41:18'],
+                                    ]],
+                                    ['endScreenVideoRenderer' => [
+                                        'videoId' => 'bbbbbbbbbbb',
+                                        'lengthText' => ['simpleText' => '21:56'],
+                                    ]],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ])),
+        ]);
+
+        $found = (new VideoDurationResolver())->forMany(['aaaaaaaaaaa', 'bbbbbbbbbbb']);
+
+        $this->assertSame(9678, $found['aaaaaaaaaaa']);
+        $this->assertSame(1316, $found['bbbbbbbbbbb']);
+    }
+
     public function test_a_length_in_hours_and_minutes_is_read_correctly(): void
     {
         config(['services.youtube.key' => null]);
