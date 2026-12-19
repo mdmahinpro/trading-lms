@@ -37,20 +37,13 @@
                          sit above the shield (z-20) so they still work. --}}
                     <div id="shield" class="absolute inset-0 z-10 vb-pointer"></div>
 
-                    {{-- Visual cover: YouTube re-renders its own control bar and
-                         logo inside the iframe on hover, which shows through the
-                         transparent shield. These plates mark the bands the
-                         shield covers and keep the layout honest. --}}
-                    <div id="yt-cover-bottom" class="yt-cover pointer-events-none absolute inset-x-0 z-[11]"></div>
-                    <div id="yt-cover-top" class="yt-cover pointer-events-none absolute inset-x-0 z-[11]"></div>
-
                     {{-- Watermark: the signed-in email, shown faintly on both
                          sides so a screen recording can be traced back to the
                          student who made it. It fades in after a short delay
                          so it never competes with the lesson content. --}}
-                    <div id="watermark" class="pointer-events-none absolute inset-y-0 left-0 z-[12] hidden w-full items-center justify-between px-4 opacity-0 transition-opacity duration-700 sm:px-6">
-                        <span class="vb-watermark select-none whitespace-nowrap text-[10px] leading-tight text-white/40 sm:text-xs">{{ auth()->user()->email }}</span>
-                        <span class="vb-watermark select-none whitespace-nowrap text-right text-[10px] leading-tight text-white/40 sm:text-xs">{{ auth()->user()->email }}</span>
+                    <div id="watermark" class="pointer-events-none absolute left-0 top-0 z-[12] hidden h-16 w-full items-center justify-between px-4 opacity-0 transition-opacity duration-700 sm:px-6">
+                        <span class="vb-watermark select-none whitespace-nowrap text-[10px] leading-tight text-white/50 sm:text-xs">{{ auth()->user()->email }}</span>
+                        <span class="vb-watermark select-none whitespace-nowrap text-right text-[10px] leading-tight text-white/50 sm:text-xs">{{ auth()->user()->email }}</span>
                     </div>
 
                     {{-- Big center play button (shown while paused). --}}

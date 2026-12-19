@@ -586,67 +586,85 @@
 
    The gradient stops are written top-to-bottom. A "to top" gradient loses
    its direction in the CSS build and ends up inverted, which is what left
-   the band under YouTube's control row completely transparent. */
+   the band under YouTube's control row completely transparent.
+
+   THE PICTURE ITSELF MUST NOT BE TOUCHED.
+
+   The bands used to be drawn as one tall gradient that faded from solid
+   black at the very top down to transparent over the first hundred pixels,
+   and from transparent up to solid black across the last ninety-six. That
+   meant a wide slice of the actual picture was dimmed by eighty percent,
+   and the fade itself read as a dark, soft-edged band across the top and
+   bottom of the video. On a bright lesson the colours looked washed out
+   and the frame looked blurred.
+
+   Each band is now its own layer, sized to the exact height of the chrome
+   it hides, repeated once, and not repeated at all. The middle of the
+   frame — which is the whole picture — has no paint on it whatsoever, so
+   the colours are exactly what YouTube renders. */
 #shield {
     background:
         /* top band — hides the title overlay and the "Watch on YouTube" logo */
-        linear-gradient(180deg, #000 0%, #000 58px, rgba(0, 0, 0, .82) 76px, rgba(0, 0, 0, 0) 100%),
+        linear-gradient(180deg, #000 0%, #000 100%),
         /* bottom band — hides YouTube's control row */
-        linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0) calc(100% - 96px), #000 calc(100% - 72px), #000 100%);
-    background-repeat: no-repeat;
-    background-size: 100% 100%, 100% 100%;
+        linear-gradient(180deg, #000 0%, #000 100%);
+    background-repeat: no-repeat, no-repeat;
+    /* The top band is as tall as the cover plate above it, the bottom band
+       as tall as its plate. Everything between them is left completely
+       uncovered. */
+    background-size: 100% 4rem, 100% 4.5rem;
+    background-position: top left, bottom left;
 }
 
-/* The cover plates mark the bands the shield covers. They carry no paint
-   of their own — the shield does that — so they never fight the embed
-   for stacking order. */
-#yt-cover-bottom {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 4.5rem;
-    background: transparent;
-}
+/* The cover plates that used to sit above the shield are gone.
 
-#yt-cover-top {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 0;
-    height: 4rem;
-    background: transparent;
-}
+   They carried no paint of their own — the shield did the masking — and
+   with the shield now painting hard-edged bands of its own, an extra pair
+   of transparent elements above the embed was one more stacking position
+   that could go wrong. The shield alone owns the masking, so the plates
+   were removed rather than left in as dead weight. */
 
 /* Inside the embed: strip YouTube's branding outright. */
 #yt-frame iframe { border: 0; }
 
-/* Watermark: repeated down the sides of the frame, faint enough that it
-   never pulls attention away from the lesson. */
+/* Watermark: the signed-in email, shown along the top of the frame.
+
+   It has to identify a screen recording without spoiling the lesson, and
+   it used to spoil the lesson: two rotated columns sat directly on the
+   picture, and the soft text-shadow on rotated type reads as a blurred
+   smear down both edges of the video. The frame looked out of focus even
+   though it was perfectly sharp.
+
+   Two changes fix that. The text is crisp — a tight shadow, no blur — and
+   it is pulled out of the picture and into the black band the shield
+   already paints, so it sits on solid black where it cannot soften the
+   edge of the video.
+
+   The text now runs horizontally along that band. Rotated type on a short
+   band does not fit, and upright type is both crisper and easier to read
+   than a column of sideways letters. */
 .vb-watermark {
-    writing-mode: vertical-rl;
-    transform: rotate(180deg);
-    text-shadow: 0 1px 2px rgba(0, 0, 0, .8);
-    opacity: .45;
-    letter-spacing: .12em;
-}
-@media (min-width: 640px) {
-    .vb-watermark {
-        /* On wider screens the sides get vertical text so it reads as a
-           screen-recording stamp rather than a caption. */
-        writing-mode: vertical-rl;
-        transform: rotate(180deg);
-    }
+    /* A tight, one-pixel shadow keeps the letters readable on black
+       without feathering them into a blur. */
+    text-shadow: 0 1px 1px rgba(0, 0, 0, .9);
+    opacity: .55;
+    letter-spacing: .06em;
 }
 
-/* Bottom chrome bar: a fade at the top that becomes solid black lower down.
+/* Bottom chrome bar: the controls we build ourselves.
 
-   The lower half has to be fully opaque. The bar sits on top of the cover
-   plate, and both are above the YouTube embed — but a translucent bar lets
-   YouTube's own control row show through it, which is exactly the chrome
-   these plates exist to hide. */
+   The shield already paints an opaque band across the bottom of the frame
+   to hide YouTube's own control row, so this bar sits on top of solid
+   black. It used to add its own gradient on top of that — transparent at
+   the very top, then fifty-five percent black, then ninety-two, then
+   solid black — which darkened the same strip twice and made it read as a
+   thick, soft-edged black band across the bottom of the lesson.
+
+   The bar now carries only a short fade where it meets the picture, so
+   the controls grow out of the black instead of sitting on a second
+   layer of it. Everything below that is the shield's own solid band. */
 .vb-chrome {
-    background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, .55) 38%, rgba(0, 0, 0, .92) 48%, #000 60%, #000 100%);
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, .35) 55%, rgba(0, 0, 0, .55) 100%);
     padding-top: 2.25rem;
 }
 

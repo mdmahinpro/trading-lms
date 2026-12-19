@@ -100,6 +100,17 @@ contains real student data.
 
 ### The lesson player (important)
 - YouTube iframe is hidden behind an **opaque click shield** (no YouTube branding).
+- **The shield must never paint over the picture.** It masks YouTube's own chrome with two
+  flat black bands — 4rem at the top, 4.5rem at the bottom — drawn once each with
+  `background-size` and `no-repeat`. The middle of the frame carries no paint at all, so
+  the colours are exactly what YouTube renders. A band that fades to transparent dims the
+  video underneath it and reads as a dark, soft-edged band across the frame.
+- The **control bar** (`.vb-chrome`) sits on top of the shield's bottom band, so it must
+  stay translucent — it must not paint solid black again, or the strip is darkened twice.
+- The **watermark** is upright text inside the top black band. Rotated columns with a soft
+  shadow sat on the picture and read as a blurred smear down both edges. Keep it upright,
+  keep it inside the band, and give it a tight one-pixel shadow — never a blur.
+- The old `yt-cover-top` / `yt-cover-bottom` plates are gone; the shield owns the masking.
 - All controls are ours: play, ±10 s, volume (persisted), quality menu, speed menu,
   progress with buffered track, fullscreen, keyboard shortcuts.
 - **Quality menu is honest:** YouTube may only offer `auto`; the UI shows what actually plays.

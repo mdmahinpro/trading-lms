@@ -60,8 +60,7 @@ class LessonPlayerTest extends TestCase
         // the player into a small box with a lot of empty space around it.
         $this->assertStringContainsString('layouts.lesson', $this->compiledViewPathHint());
         $this->assertStringContainsString('id="player-shell"', $html);
-        $this->assertStringContainsString('id="yt-cover-bottom"', $html);
-        $this->assertStringContainsString('id="yt-cover-top"', $html);
+        $this->assertStringContainsString('id="shield"', $html);
     }
 
     /** The view name the lesson page extends, read from the rendered page. */
@@ -98,9 +97,11 @@ class LessonPlayerTest extends TestCase
         // The embed is served from the privacy-friendly host.
         $this->assertStringContainsString('youtube-nocookie.com', $html);
 
-        // Opaque plates mask YouTube's control bar and logo.
-        $this->assertStringContainsString('id="yt-cover-bottom"', $html);
-        $this->assertStringContainsString('id="yt-cover-top"', $html);
+        // Opaque plates mask YouTube's control bar and logo. The shield
+        // itself carries the bands, so the plates are no longer needed.
+        $this->assertStringContainsString('id="shield"', $html);
+        $this->assertStringNotContainsString('id="yt-cover-bottom"', $html);
+        $this->assertStringNotContainsString('id="yt-cover-top"', $html);
     }
 
     /**
@@ -384,6 +385,153 @@ class LessonPlayerTest extends TestCase
             '/linear-gradient\(to top[^)]*\)/',
             $css,
             'Gradients must use an explicit angle so the build cannot invert them.'
+        );
+    }
+
+    /**
+     * The picture must show the real colours.
+     *
+     * The shield used to fade from solid black at the very top of the frame
+     * down to transparent over the first hundred pixels, and from
+     * transparent up to solid black across the last ninety-six. That
+     * dimmed a wide slice of the actual video by eighty percent and read as
+     * a dark, soft-edged band across the top and bottom of the lesson.
+     *
+     * Each band is now sized to the exact height of the chrome it hides and
+     * is drawn once, so the middle of the frame carries no paint at all.
+     */
+    public function test_the_shield_does_not_dim_the_picture(): void
+    {
+        [$user, $course, $lesson] = $this->enrolledStudent();
+
+        $this->actingAs($user)
+            ->get(route('learn.lesson', [$course, $lesson]))
+            ->assertOk();
+
+        $css = file_get_contents(resource_path('css/app.css'));
+
+        // Pull out the shield rule.
+        $this->assertSame(
+            1,
+            preg_match('/#shield\s*\{([^}]*)\}/s', $css, $m),
+            'The shield should have exactly one rule.'
+        );
+        $shield = $m[1];
+
+        // Each band must be a flat, fully opaque black. A band that fades
+        // out paints the picture underneath it.
+        $this->assertSame(
+            2,
+            substr_count($shield, 'linear-gradient(180deg, #000 0%, #000 100%)'),
+            'Both bands must be flat, fully opaque black.'
+        );
+
+        // A band must not fade towards transparent anywhere.
+        $this->assertDoesNotMatchRegularExpression(
+            '/rgba\(0,\s*0,\s*0,\s*0\)/',
+            $shield,
+            'The shield must not fade to transparent, because that fades over the picture.'
+        );
+
+        // The bands are sized, so they only cover the chrome they hide.
+        $this->assertMatchesRegularExpression(
+            '/background-size:\s*100%\s+4rem,\s*100%\s+4\.5rem/',
+            $shield,
+            'The bands must be sized to the chrome they hide, not to the whole frame.'
+        );
+
+        // They are painted once, not tiled down the frame.
+        $this->assertMatchesRegularExpression(
+            '/background-repeat:\s*no-repeat,\s*no-repeat/',
+            $shield,
+            'The bands must not be repeated down the frame.'
+        );
+    }
+
+    /**
+     * The watermark must not blur the edges of the picture.
+     *
+     * It used to be two rotated columns sitting directly on the video, with
+     * a soft shadow on rotated type. That reads as a blurred smear down
+     * both sides of the frame.
+     */
+    public function test_the_watermark_does_not_blur_the_video_edges(): void
+    {
+        [$user, $course, $lesson] = $this->enrolledStudent();
+
+        $html = $this->actingAs($user)
+            ->get(route('learn.lesson', [$course, $lesson]))
+            ->assertOk()
+            ->getContent();
+
+        $css = file_get_contents(resource_path('css/app.css'));
+
+        $this->assertSame(
+            1,
+            preg_match('/\.vb-watermark\s*\{([^}]*)\}/s', $css, $m),
+            'The watermark should have exactly one rule.'
+        );
+        $watermark = $m[1];
+
+        // The watermark is upright now, so it cannot smear down the sides.
+        $this->assertDoesNotMatchRegularExpression(
+            '/writing-mode/',
+            $watermark,
+            'The watermark must not be rotated, because rotated type reads as a blur.'
+        );
+        $this->assertDoesNotMatchRegularExpression(
+            '/rotate\(/',
+            $watermark,
+            'The watermark must not be rotated.'
+        );
+
+        // No blur function anywhere on the text. Only the declarations are
+        // checked, so the word "blur" in a comment cannot fail the test.
+        $this->assertDoesNotMatchRegularExpression(
+            '/\bblur\s*\(/',
+            $watermark,
+            'The watermark must not be blurred.'
+        );
+
+        // The watermark sits in the black band at the top of the frame, so
+        // it never overlaps the picture.
+        $this->assertMatchesRegularExpression(
+            '/id="watermark"[^>]*absolute left-0 top-0[^>]*h-16/',
+            $html,
+            'The watermark should sit in the top band, not down the sides of the picture.'
+        );
+    }
+
+    /**
+     * The control bar must not darken the picture a second time.
+     *
+     * The shield already paints an opaque band across the bottom. The bar
+     * used to add its own gradient on top of that, which darkened the same
+     * strip twice and read as a thick black band.
+     */
+    public function test_the_control_bar_does_not_double_up_the_darkening(): void
+    {
+        $css = file_get_contents(resource_path('css/app.css'));
+
+        $this->assertSame(
+            1,
+            preg_match('/\.vb-chrome\s*\{([^}]*)\}/s', $css, $m),
+            'The control bar should have exactly one rule.'
+        );
+        $bar = $m[1];
+
+        // It must not go to solid black — the shield already does that.
+        $this->assertDoesNotMatchRegularExpression(
+            '/#000\s+100%/',
+            $bar,
+            'The control bar must not paint solid black on top of the shield.'
+        );
+
+        // Nor may it be near-opaque.
+        $this->assertDoesNotMatchRegularExpression(
+            '/rgba\(0,\s*0,\s*0,\s*\.9\d*\)/',
+            $bar,
+            'The control bar must stay translucent.'
         );
     }
 }
