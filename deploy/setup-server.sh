@@ -376,12 +376,13 @@ fi
 #
 # The library package is libavif16 on Ubuntu 24.04. The older libavif15 was
 # the name on Ubuntu 22.04, and asking for a package that does not exist
-# makes the whole install fail.
+# makes the whole install fail. The AV1 decoder is libdav1d7 for the same
+# reason; libdav1d3 was the name on the older release.
 #
 # The check after the install writes a test image and reads it back. A
 # library that is present but cannot encode is worse than one that is
 # missing, because the upload appears to succeed and the image is broken.
-run_limited_sh 1800 "apt_quiet install libavif16 libaom3 libdav1d3 libgomp1 libjpeg-turbo8 libwebp7"
+run_limited_sh 1800 "apt_quiet install libavif16 libaom3 libdav1d7 libgomp1 libjpeg-turbo8 libwebp7"
 rc=$?
 if [ "$rc" != "0" ]; then
     apt_failure "Could not install the AVIF encoder libraries" "$rc" "$LAST_LOG"

@@ -487,7 +487,7 @@ if [ "$(id -u)" = "0" ] && command -v apt-get >/dev/null; then
 
     APT_OUT=""
     APT_RC=0
-    APT_OUT="$(apt-get install -y --no-install-recommends libavif16 libaom3 libdav1d3 libgomp1 libwebp7 2>&1)" || APT_RC=$?
+    APT_OUT="$(apt-get install -y --no-install-recommends libavif16 libaom3 libdav1d7 libgomp1 libwebp7 2>&1)" || APT_RC=$?
 
     if [ "$APT_RC" -ne 0 ]; then
         log "WARNING: could not install the AVIF encoder libraries, images will be stored as WebP"
